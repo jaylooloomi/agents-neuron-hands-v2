@@ -7,7 +7,7 @@
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`，只有本機 commits；合併主分支、推送工具程式碼需使用者另行授權。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 104 項全數通過。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 112 項全數通過（含程式審查回歸測試 8 項，見 E37–E41）。
 - 工具版本：0.2.0（schema 2，API v1）。
 - 最後更新：2026-12-10。
 

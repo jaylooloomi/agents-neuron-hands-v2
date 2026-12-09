@@ -212,6 +212,8 @@ class BatchStore:
         if error is not None and (not isinstance(error, str) or len(error) > validate.LIMITS["change_reason"]):
             raise InvalidInput("error 必須是 2000 字內的文字", details=[{"field": "error", "message": "格式無效"}])
         fingerprint = payload.get("fingerprint")
+        if fingerprint is not None and (not isinstance(fingerprint, str) or len(fingerprint) > 200):
+            raise InvalidInput("fingerprint 必須是 200 字內的文字", details=[{"field": "fingerprint", "message": "格式無效"}])
         core = self.core
         with core._write_lock, closing(core.connect()) as conn:
             with db.write_txn(conn):

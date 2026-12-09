@@ -64,7 +64,10 @@ def write_txn(conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
     try:
         yield conn
     except BaseException:
-        conn.execute("ROLLBACK")
+        # SQLite 遇到部分錯誤（磁碟已滿、I/O、忙碌）會自動回滾；此時再 ROLLBACK 會失敗並蓋掉原本的錯誤。
+        if conn.in_transaction:
+            with contextlib.suppress(sqlite3.Error):
+                conn.execute("ROLLBACK")
         raise
     try:
         conn.execute("COMMIT")

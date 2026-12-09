@@ -50,6 +50,15 @@ def create_snapshot(db_path: Path, snapshots_dir: Path) -> dict[str, Any]:
         raise
     finally:
         source.close()
+    try:
+        manifest = _publish(tmp, snapshots_dir, meta, counts)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+    return manifest
+
+
+def _publish(tmp: Path, snapshots_dir: Path, meta: dict[str, Any], counts: dict[str, int]) -> dict[str, Any]:
     manifest = {
         "format": MANIFEST_FORMAT,
         "format_version": MANIFEST_VERSION,

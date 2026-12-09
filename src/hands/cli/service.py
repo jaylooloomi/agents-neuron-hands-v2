@@ -13,6 +13,7 @@ import signal
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -86,6 +87,58 @@ def pid_alive(pid: int | None) -> bool:
     return True
 
 
+def process_started_at(pid: int) -> float | None:
+    """程序建立時間（Unix 秒）；無法取得時回傳 None。"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            handle = kernel32.OpenProcess(0x1000, False, int(pid))
+            if not handle:
+                return None
+            try:
+                times = [wintypes.FILETIME() for _ in range(4)]
+                if not kernel32.GetProcessTimes(handle, *(ctypes.byref(t) for t in times)):
+                    return None
+                created = (times[0].dwHighDateTime << 32) | times[0].dwLowDateTime
+                return (created - 116444736000000000) / 1e7
+            finally:
+                kernel32.CloseHandle(handle)
+        stat = Path(f"/proc/{int(pid)}/stat").read_text()
+        ticks = int(stat.rsplit(")", 1)[1].split()[19])
+        boot = next(int(line.split()[1]) for line in Path("/proc/stat").read_text().splitlines() if line.startswith("btime "))
+        return boot + ticks / os.sysconf("SC_CLK_TCK")
+    except (OSError, ValueError, IndexError, StopIteration, AttributeError):
+        return None
+
+
+def _iso_seconds(value: Any) -> float | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def service_pid_alive(info: dict[str, Any]) -> bool:
+    """service.json 記錄的程序是否還在，且仍是當初寫入 service.json 的那個程序。
+
+    電腦重開或服務當掉後 service.json 會留下，pid 可能已被其他程序重用。服務程序一定在寫入
+    service.json（started_at）之前建立；建立時間晚於 started_at 就是別的程序，不能等待或結束它。
+    """
+    pid = info.get("pid")
+    if not pid_alive(pid):
+        return False
+    created = process_started_at(int(pid))
+    recorded = _iso_seconds(info.get("started_at"))
+    if created is None or recorded is None:
+        return True  # 無法判斷時保守視為仍在運行
+    return created <= recorded + 2.0
+
+
 def _tail(path: Path, limit: int = 1500) -> str:
     try:
         data = path.read_bytes()[-limit:]
@@ -153,13 +206,13 @@ def ensure(layout: HomeLayout, config: dict[str, Any]) -> dict[str, Any]:
         info = read_info(layout)
         if info:
             health = probe(info)
-            if not health and pid_alive(info.get("pid")):
+            if not health and service_pid_alive(info):
                 # 程序還在但沒有回應：可能剛啟動，等到逾時為止。
                 deadline = time.monotonic() + timeout
-                while not health and time.monotonic() < deadline and pid_alive(info.get("pid")):
+                while not health and time.monotonic() < deadline and service_pid_alive(info):
                     time.sleep(0.2)
                     health = probe(info)
-                if not health and pid_alive(info.get("pid")):
+                if not health and service_pid_alive(info):
                     raise SetupError(
                         f"服務程序（pid {info.get('pid')}）存在但沒有回應；請查看 {layout.service_log}，"
                         "必要時執行 hands service stop --force 後重試。"
@@ -196,7 +249,8 @@ def stop(layout: HomeLayout, *, force: bool = False, timeout: float = 20.0) -> d
     if not info:
         return {"stopped": False, "message": "服務沒有在運行。"}
     pid = info.get("pid")
-    if not pid_alive(pid):
+    if not service_pid_alive(info):
+        # 程序已結束，或 pid 已被其他程序重用：都不是本服務，只清除過期的 service.json。
         layout.service_file.unlink(missing_ok=True)
         return {"stopped": False, "message": "服務沒有在運行（已清除過期的 service.json）。"}
     requested = _request_shutdown(info)
@@ -220,7 +274,7 @@ def status(layout: HomeLayout) -> dict[str, Any]:
         return {"running": False}
     health = probe(info)
     if not is_ours(info, health, layout):
-        return {"running": False, "stale_service_file": True, "pid_alive": pid_alive(info.get("pid"))}
+        return {"running": False, "stale_service_file": True, "pid_alive": service_pid_alive(info)}
     return {
         "running": True,
         "base_url": info["base_url"],

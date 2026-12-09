@@ -65,7 +65,9 @@ class HandsCore:
             return schema.data_version(conn)
 
     def _after_write(self, ids: list[str], data_version: int) -> None:
-        self.cache.invalidate(ids)
+        # 寫入不只改到 ids 本身：新關聯會改變目標成果的 incoming，補上的來源標題會改變共用該來源的成果。
+        # 寫入頻率遠低於讀取，提交後整個清空快取，換取讀取不會拿到過時內容。
+        self.cache.clear()
         if self.on_change is not None:
             try:
                 self.on_change(data_version)
@@ -651,6 +653,14 @@ class HandsCore:
                 proposed = dict(current)
                 for name in self.RESTORE_FIELDS:
                     proposed[name] = snapshot.get(name)
+                notes: list[str] = []
+                if proposed["domain_id"] is not None and proposed["domain_id"] != current["domain_id"]:
+                    domain = conn.execute("SELECT name, status FROM domains WHERE id = ?", (proposed["domain_id"],)).fetchone()
+                    if domain is None or domain["status"] != "active":
+                        # 新內容不能使用已停用的領域；還原時保留目前領域並在結果說明。
+                        label = domain["name"] if domain is not None else proposed["domain_id"]
+                        notes.append(f"第 {target} 版的領域「{label}」已停用或不存在，保留目前領域。")
+                        proposed["domain_id"] = current["domain_id"]
                 changed_fields = [name for name in records.CONTENT_FIELDS if proposed[name] != current[name]]
                 # 還原後的內容以該版當時的來源為依據，另可附上這次的新來源。
                 links = self._revision_links(conn, memory_id, target)
@@ -682,6 +692,8 @@ class HandsCore:
                     "changed_fields": changed_fields,
                     "data_version": data_version,
                 }
+                if notes:
+                    result["notes"] = notes
                 self._remember(conn, request_id, "restore", memory_id, payload_hash, result)
         self._after_write([memory_id], data_version)
         return {**result, "replayed": False}

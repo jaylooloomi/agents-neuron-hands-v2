@@ -30,6 +30,7 @@ SNAPSHOT_PATHS = ["snapshots/hands.sqlite", "snapshots/manifest.json"]
 class SyncState:
     last_snapshot_data_version: int = -1
     last_snapshot_sha256: str | None = None
+    last_snapshot_db_uuid: str | None = None
     last_snapshot_at: str | None = None
     last_commit: str | None = None
     last_commit_data_version: int | None = None
@@ -253,7 +254,8 @@ class SyncWorker:
                     state.last_error_code = getattr(exc, "code", "sync_failed")
                     state.last_error_at = utcnow_iso()
                     state.consecutive_failures += 1
-                    if snapshot_wanted and outcome["commit"] is None and outcome["snapshot"] is None:
+                    if snapshot_wanted and outcome["commit"] is None:
+                        # 快照或提交沒有完成：下次重試要重新產生快照並提交（只寫了快照檔不算完成）。
                         state.pending_snapshot = True
                     outcome["error"] = state.last_error
                     log.warning("%s", state.last_error)
@@ -279,16 +281,26 @@ class SyncWorker:
                 log.exception("on_cycle 回呼失敗")
         return {**outcome, "status": self.status()}
 
+    def _read_db_uuid(self) -> str | None:
+        conn = db.connect(self.db_path)
+        try:
+            return schema.read_meta(conn).get("db_uuid")
+        finally:
+            conn.close()
+
     def _snapshot_and_commit(self, state: SyncState, outcome: dict[str, Any], force: bool) -> None:
         current = self._read_data_version()
         snapshot_file = self.repo_dir / "snapshots" / snapshot.SNAPSHOT_NAME
-        if not force and current == state.last_snapshot_data_version and snapshot_file.exists() and not state.pending_snapshot:
+        up_to_date = (
+            current == state.last_snapshot_data_version
+            # 換成另一個工作庫（db_uuid 不同）時，即使資料版本相同也要重新快照。
+            and (state.last_snapshot_db_uuid is None or state.last_snapshot_db_uuid == self._read_db_uuid())
+            and snapshot_file.exists()
+            and not state.pending_snapshot
+        )
+        if not force and up_to_date:
             return
         manifest = snapshot.create_snapshot(self.db_path, self.repo_dir / "snapshots")
-        state.last_snapshot_data_version = manifest["data_version"]
-        state.last_snapshot_sha256 = manifest["sha256"]
-        state.last_snapshot_at = manifest["created_at"]
-        state.pending_snapshot = False
         outcome["snapshot"] = {
             "data_version": manifest["data_version"],
             "sha256": manifest["sha256"],
@@ -303,6 +315,12 @@ class SyncWorker:
         commit, error = git.commit_paths(self.repo_dir, SNAPSHOT_PATHS, message)
         if error:
             raise SyncError(error)
+        # 提交成功（或內容與上次提交相同）後才記錄快照已完成。
+        state.last_snapshot_data_version = manifest["data_version"]
+        state.last_snapshot_sha256 = manifest["sha256"]
+        state.last_snapshot_db_uuid = manifest.get("db_uuid")
+        state.last_snapshot_at = manifest["created_at"]
+        state.pending_snapshot = False
         if commit:
             state.last_commit = commit
             state.last_commit_data_version = manifest["data_version"]
