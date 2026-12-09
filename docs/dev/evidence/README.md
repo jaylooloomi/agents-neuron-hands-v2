@@ -1,0 +1,20 @@
+# 驗收證據
+
+這裡的證據都在 Windows 10 開發機上實際執行取得：
+
+- 隔離的 HANDS_HOME、CLAUDE_CONFIG_DIR、skills 目錄；
+- 本機 bare Git 遠端；
+- 合成的測試資料與測試對話。
+
+全程沒有使用正式資料遠端、真實私人對話或使用者的 `~/.claude/skills`。
+
+指令透過 Git Bash 執行，這是 Windows 上 Claude Code Bash 工具使用的 shell。
+
+| 檔案 | 內容 |
+|---|---|
+| [2026-12-10-isolated-e2e.md](2026-12-10-isolated-e2e.md) | 真實 bootstrap 在隔離環境的六個情境：全新安裝、重跑、異常停止、0.1.0→0.2.0 升級（schema 遷移、skills 保留）、後續能力（歷史／還原／整併／批次）、新環境從快照還原 |
+| [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與尚未完成的宿主驗收 |
+
+自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 104 項全數通過。
+
+宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-observations 的「未驗證」段落。

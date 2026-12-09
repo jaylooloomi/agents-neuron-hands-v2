@@ -52,9 +52,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--home", help="HANDS_HOME（預設 ~/.hands）")
     parser.add_argument("--json", action="store_true", help="以 JSON 輸出")
     parser.add_argument("--version", action="version", version=f"hands {__version__}（API v{API_VERSION}）")
+    # --home／--json 放在子命令前後都可以（Agent 常寫成 hands status --json）。
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--home", default=argparse.SUPPRESS, help="HANDS_HOME（預設 ~/.hands）")
+    common.add_argument("--json", action="store_true", default=argparse.SUPPRESS, help="以 JSON 輸出")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("install", help="安裝或重跑更新（保留既有資料與設定）")
+    p = sub.add_parser("install", parents=[common], help="安裝或重跑更新（保留既有資料與設定）")
     p.add_argument("--tool-dir", help="hands 工具專案 checkout（預設自動偵測）")
     p.add_argument("--projects-root", help="專案根目錄（預設 D:/git，沒有 D: 時 ~/hands/projects）")
     p.add_argument("--memory-dir", help="資料專案本機路徑（預設 <projects-root>/agents-neuron-hands-memory-v2）")
@@ -64,16 +68,16 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--no-service", action="store_true", help="不啟動服務")
     p.add_argument("--sync-wait", type=float, default=20.0, help="等待首次同步結果的秒數")
 
-    p = sub.add_parser("service", help="服務管理")
+    p = sub.add_parser("service", parents=[common], help="服務管理")
     p.add_argument("action", choices=["ensure", "status", "stop"])
     p.add_argument("--force", action="store_true", help="stop：服務沒有回應時強制結束")
 
-    sub.add_parser("status", help="顯示整體狀態")
+    sub.add_parser("status", parents=[common], help="顯示整體狀態")
 
-    p = sub.add_parser("sync", help="立即安排快照同步並等待結果")
+    p = sub.add_parser("sync", parents=[common], help="立即安排快照同步並等待結果")
     p.add_argument("--wait", type=float, default=30.0, help="等待秒數")
 
-    p = sub.add_parser("call", help="呼叫本機 HTTP API（自動按需啟動服務）")
+    p = sub.add_parser("call", parents=[common], help="呼叫本機 HTTP API（自動按需啟動服務）")
     p.add_argument("method", choices=["GET", "POST", "PATCH", "get", "post", "patch"])
     p.add_argument("path", help="例如 v1/find（不加開頭斜線：Git Bash 會改寫 /v1/...）")
     source = p.add_mutually_exclusive_group()
@@ -83,7 +87,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--param", action="append", default=[], metavar="KEY=VALUE", help="查詢參數，可重複")
     p.add_argument("--timeout", type=float, default=60.0)
 
-    p = sub.add_parser("sessions", help="列出／讀取宿主對話紀錄（批次沉澱與來源識別用）")
+    p = sub.add_parser("sessions", parents=[common], help="列出／讀取宿主對話紀錄（批次沉澱與來源識別用）")
     p.add_argument("action", choices=["list", "current", "render"])
     p.add_argument("target", nargs="?", help="render：session_id 或 .jsonl 路徑")
     p.add_argument("--cwd", help="current／list：專案目錄（預設目前目錄）")

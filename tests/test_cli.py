@@ -176,3 +176,15 @@ def test_api_path_accepts_git_bash_rewritten_and_slashless_forms():
     for bad in ("", "find", "v1/find me", "http://example.com/v1/find"):
         with pytest.raises(ValueError):
             api_path(bad)
+
+
+def test_global_flags_work_before_or_after_subcommand(tmp_path):
+    from hands.cli.main import build_parser
+
+    parser = build_parser()
+    after = parser.parse_args(["status", "--json", "--home", str(tmp_path)])
+    before = parser.parse_args(["--json", "--home", str(tmp_path), "status"])
+    neither = parser.parse_args(["status"])
+    assert after.json is True and after.home == str(tmp_path)
+    assert before.json is True and before.home == str(tmp_path)
+    assert neither.json is False and neither.home is None

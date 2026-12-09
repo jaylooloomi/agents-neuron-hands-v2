@@ -34,6 +34,17 @@ python D:/git/agents-neuron-hands-v2/scripts/bootstrap.py
 
 空資料庫查無成果是正常結果。若同時裝有其他記憶工具，可以明確說「用 hands 沉澱…」或輸入 `/hands-distill`、`/hands-load`。
 
+其他已支援的操作（說法與細節見 [docs/operations.md](docs/operations.md)）：
+
+| 操作 | skill |
+|---|---|
+| 查來源、修正、停用／重新啟用、單筆還原、標記驗證（每次修改都保留版本與原因） | `/hands-adjust` |
+| 依日期、專案或指定 session 批次沉澱；逐 session 記錄進度，中斷可接續，未變更的對話自動略過 | `/hands-batch-distill` |
+| 整理已保存成果：找出重複並整併、補充修正、有依據的過時標記（不刪資料） | `/hands-organize` |
+| 檢查狀態、更新 hands、處理同步問題 | `/hands-install` |
+
+夜間排程（S07）尚未啟用：需要先決定排程工具、時間、範圍與預算，範本見 operations.md。
+
 ## 運作方式
 
 ```text
@@ -59,7 +70,7 @@ agents-neuron-hands-memory-v2/snapshots/{hands.sqlite, manifest.json}
 
 | 指令 | 用途 |
 |---|---|
-| `hands status` | 工作庫、服務與同步狀態 |
+| `hands status [--json]` | 工作庫、服務與同步狀態 |
 | `hands service ensure／status／stop` | 服務管理（平常不需要手動啟動） |
 | `hands sync` | 立即安排快照同步並等待結果 |
 | `hands call POST v1/find --stdin` | 呼叫本機 API（skills 使用；heredoc 送 UTF-8 JSON） |
