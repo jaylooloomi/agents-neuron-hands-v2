@@ -443,4 +443,5 @@ def format_report(report: dict[str, Any]) -> str:
             lines.append(f"     {example['prompt']}")
         lines.append("")
         lines.append("提示：新安裝的 skills 需要開新的 Claude Code 對話（或重新整理）才會被載入。")
+        lines.append("若同時裝有其他記憶工具，可以明確說「用 hands 沉澱…」或輸入 /hands-distill、/hands-load。")
     return "\n".join(lines)
