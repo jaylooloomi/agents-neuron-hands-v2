@@ -1,0 +1,262 @@
+"""讀取 Claude Code 本機對話紀錄（~/.claude/projects/<編碼路徑>/<session_id>.jsonl）。
+
+用途：
+- current：沉澱時取得目前 session 的 session_id 與標題，作為來源（sources.agent_tool + session_id）。
+- list：批次沉澱（S08）選取日期／專案範圍內的 sessions。
+- render：把紀錄轉成可讀文字並分頁，供 subagent 萃取；標明壓縮摘要與略過的內容，不假稱讀到完整原文。
+
+只讀取，不修改宿主檔案。紀錄格式屬於宿主內部格式，無法辨識的項目會略過並計數。
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Iterator
+
+from ..errors import InvalidInput, NotFound
+from ..paths import claude_config_dir
+
+AGENT_TOOL = "claude-code"
+TOOL_RESULT_LIMIT = 400
+TOOL_INPUT_LIMIT = 300
+
+
+def projects_root() -> Path:
+    return claude_config_dir() / "projects"
+
+
+def encode_project(path: str | os.PathLike) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "-", str(Path(path).resolve()))
+
+
+def _iso(ts: float) -> str:
+    return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def _entries(path: Path) -> Iterator[dict[str, Any]]:
+    with open(path, "r", encoding="utf-8", errors="replace") as handle:
+        for line in handle:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(entry, dict):
+                yield entry
+
+
+def _text_of(content: Any) -> str:
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(block.get("text", "") for block in content if isinstance(block, dict) and block.get("type") == "text")
+    return ""
+
+
+def _summary(path: Path) -> dict[str, Any]:
+    title = None
+    cwd = None
+    first_prompt = None
+    turns = 0
+    for entry in _entries(path):
+        kind = entry.get("type")
+        if kind == "custom-title" and entry.get("customTitle"):
+            title = entry["customTitle"]
+        elif kind in ("summary",) and entry.get("summary") and not title:
+            title = entry["summary"]
+        elif kind in ("user", "assistant") and not entry.get("isSidechain"):
+            cwd = cwd or entry.get("cwd")
+            if kind == "user" and not entry.get("isMeta") and not entry.get("isCompactSummary"):
+                text = _text_of(entry.get("message", {}).get("content")).strip()
+                if text and not text.startswith("<"):
+                    turns += 1
+                    if first_prompt is None:
+                        first_prompt = text[:200]
+    stat = path.stat()
+    return {
+        "agent_tool": AGENT_TOOL,
+        "session_id": path.stem,
+        "title": title,
+        "first_prompt": first_prompt,
+        "project_dir": cwd,
+        "user_turns": turns,
+        "modified_at": _iso(stat.st_mtime),
+        "size_bytes": stat.st_size,
+        "path": str(path),
+    }
+
+
+def _project_dirs(cwd: str | None, all_projects: bool) -> list[Path]:
+    root = projects_root()
+    if not root.exists():
+        return []
+    if all_projects:
+        return sorted(p for p in root.iterdir() if p.is_dir())
+    directory = root / encode_project(cwd or os.getcwd())
+    return [directory] if directory.is_dir() else []
+
+
+def _parse_day(value: str | None, end: bool = False) -> float | None:
+    if not value:
+        return None
+    try:
+        day = datetime.strptime(value, "%Y-%m-%d")
+    except ValueError as exc:
+        raise InvalidInput(f"日期格式需為 YYYY-MM-DD：{value}") from exc
+    stamp = day.timestamp()
+    return stamp + 86400 if end else stamp
+
+
+def list_sessions(
+    *, cwd: str | None = None, all_projects: bool = False, since: str | None = None, until: str | None = None, limit: int = 50
+) -> dict[str, Any]:
+    start, stop = _parse_day(since), _parse_day(until, end=True)
+    files = []
+    for directory in _project_dirs(cwd, all_projects):
+        for path in directory.glob("*.jsonl"):
+            mtime = path.stat().st_mtime
+            if (start is not None and mtime < start) or (stop is not None and mtime >= stop):
+                continue
+            files.append((mtime, path))
+    files.sort(reverse=True)
+    items = [_summary(path) for _, path in files[: max(1, limit)]]
+    return {"projects_root": str(projects_root()), "total": len(files), "items": items}
+
+
+SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
+
+
+def current(cwd: str | None = None) -> dict[str, Any]:
+    """目前 session：優先用宿主提供給命令的 CLAUDE_CODE_SESSION_ID；沒有時才以最近修改的紀錄檔推定。"""
+    session_id = os.environ.get(SESSION_ENV, "").strip()
+    if session_id:
+        try:
+            info = _summary(resolve(session_id, cwd))
+        except NotFound:
+            info = {"agent_tool": AGENT_TOOL, "session_id": session_id, "title": None, "path": None}
+        info["identified_by"] = f"環境變數 {SESSION_ENV}"
+        return info
+    dirs = _project_dirs(cwd, False)
+    candidates = [path for d in dirs for path in d.glob("*.jsonl")]
+    if not candidates:
+        raise NotFound(f"找不到 {cwd or os.getcwd()} 的 Claude Code 對話紀錄（{projects_root()}）。")
+    latest = max(candidates, key=lambda p: p.stat().st_mtime)
+    info = _summary(latest)
+    info["identified_by"] = "最近修改的紀錄檔（推定）"
+    info["note"] = "宿主沒有提供 session ID，依最近修改時間推定；同一專案同時開多個對話時可能不準，請在回報中說明。"
+    return info
+
+
+def resolve(target: str, cwd: str | None = None) -> Path:
+    path = Path(target)
+    if path.suffix == ".jsonl" and path.exists():
+        return path
+    root = projects_root()
+    for directory in _project_dirs(cwd, False) + _project_dirs(None, True):
+        candidate = directory / f"{target}.jsonl"
+        if candidate.exists():
+            return candidate
+    raise NotFound(f"找不到 session {target} 的紀錄（{root}）。")
+
+
+def _clip(text: str, limit: int) -> str:
+    text = text.strip()
+    return text if len(text) <= limit else text[:limit] + f"…（略 {len(text) - limit} 字）"
+
+
+def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 60000) -> dict[str, Any]:
+    path = resolve(target, cwd)
+    lines: list[str] = []
+    turn = 0
+    stats = {"compact_summaries": 0, "sidechain_skipped": 0, "tool_calls": 0, "unrecognized": 0}
+    title = None
+    for entry in _entries(path):
+        kind = entry.get("type")
+        if kind == "custom-title":
+            title = entry.get("customTitle") or title
+            continue
+        if kind not in ("user", "assistant"):
+            continue
+        if entry.get("isSidechain"):
+            stats["sidechain_skipped"] += 1
+            continue
+        message = entry.get("message") or {}
+        content = message.get("content")
+        stamp = (entry.get("timestamp") or "")[:19]
+        if kind == "user":
+            if entry.get("isMeta"):
+                continue
+            if entry.get("isCompactSummary"):
+                stats["compact_summaries"] += 1
+                turn += 1
+                lines.append(f"\n#{turn} [壓縮摘要：此處之前的原文已被宿主壓縮，以下僅為摘要] {stamp}\n{_text_of(content).strip()}")
+                continue
+            if isinstance(content, str):
+                turn += 1
+                lines.append(f"\n#{turn} 使用者 {stamp}\n{content.strip()}")
+                continue
+            if isinstance(content, list):
+                texts, results = [], []
+                for block in content:
+                    if not isinstance(block, dict):
+                        continue
+                    if block.get("type") == "text":
+                        texts.append(block.get("text", ""))
+                    elif block.get("type") == "tool_result":
+                        value = block.get("content")
+                        value = _text_of(value) if isinstance(value, list) else str(value or "")
+                        mark = "（錯誤）" if block.get("is_error") else ""
+                        results.append(f"[工具結果{mark}] {_clip(value, TOOL_RESULT_LIMIT)}")
+                if texts:
+                    turn += 1
+                    lines.append(f"\n#{turn} 使用者 {stamp}\n" + "\n".join(t.strip() for t in texts))
+                for result in results:
+                    lines.append(result)
+                continue
+            stats["unrecognized"] += 1
+            continue
+        # assistant
+        if not isinstance(content, list):
+            stats["unrecognized"] += 1
+            continue
+        parts = []
+        for block in content:
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") == "text" and block.get("text", "").strip():
+                parts.append(block["text"].strip())
+            elif block.get("type") == "tool_use":
+                stats["tool_calls"] += 1
+                tool_input = block.get("input") or {}
+                brief = tool_input.get("description") or tool_input.get("command") or tool_input.get("file_path") or json.dumps(tool_input, ensure_ascii=False)
+                parts.append(f"[工具 {block.get('name')}] {_clip(str(brief), TOOL_INPUT_LIMIT)}")
+        if parts:
+            turn += 1
+            lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
+    header = (
+        f"# 對話紀錄：{title or path.stem}\n"
+        f"agent_tool={AGENT_TOOL} session_id={path.stem}\n"
+        f"已略過：思考內容、subagent 內部訊息 {stats['sidechain_skipped']} 則；工具結果每則最多 {TOOL_RESULT_LIMIT} 字。"
+        + (f"\n注意：包含 {stats['compact_summaries']} 段宿主壓縮摘要，壓縮前的原文無法取得。" if stats["compact_summaries"] else "")
+    )
+    text = header + "\n" + "\n".join(lines)
+    chunk = text[offset : offset + max_chars]
+    next_offset = offset + max_chars if offset + max_chars < len(text) else None
+    return {
+        "agent_tool": AGENT_TOOL,
+        "session_id": path.stem,
+        "title": title,
+        "path": str(path),
+        "turns": turn,
+        "total_chars": len(text),
+        "offset": offset,
+        "next_offset": next_offset,
+        "stats": stats,
+        "text": chunk,
+    }

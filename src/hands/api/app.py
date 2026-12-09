@@ -1,0 +1,204 @@
+"""本機 HTTP API（FastAPI）。
+
+- 路徑以 /v1 開頭；所有資料規則都在共用核心，API 只負責傳輸、狀態碼與錯誤格式。
+- 只接受 Host 為 127.0.0.1／localhost／[::1] 的請求，降低瀏覽器 DNS rebinding 的風險。
+- 回覆一律是 JSON：成功 {"ok": true, ...}；失敗 {"ok": false, "error": {code, message, retryable, details}}。
+契約說明見 docs/dev/api-contract.md。
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import secrets
+from typing import Any, Callable
+
+from fastapi import Body, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+
+from .. import API_VERSION, __version__
+from ..core.service import HandsCore
+from ..errors import Busy, HandsError
+from ..storage.db import is_busy_error
+from ..sync.worker import SyncWorker
+
+log = logging.getLogger("hands.api")
+
+LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "[::1]"})
+
+_VALIDATION_MESSAGES = {
+    "missing": "為必填",
+    "json_invalid": "不是合法的 JSON（請以 UTF-8 編碼的 JSON 檔案送出）",
+    "dict_type": "必須是 JSON 物件（並設定 Content-Type: application/json）",
+    "model_attributes_type": "必須是 JSON 物件",
+    "int_parsing": "必須是整數",
+    "float_parsing": "必須是數字",
+    "bool_parsing": "必須是 true 或 false",
+    "string_type": "必須是字串",
+}
+
+
+def _error(status: int, code: str, message: str, *, retryable: bool = False, details: Any = None) -> JSONResponse:
+    body: dict[str, Any] = {"code": code, "message": message, "retryable": retryable}
+    if details is not None:
+        body["details"] = details
+    return JSONResponse(status_code=status, content={"ok": False, "error": body})
+
+
+def _host_only(value: str) -> str:
+    value = value.strip().lower()
+    if value.startswith("["):
+        return value.split("]", 1)[0] + "]"
+    return value.split(":", 1)[0]
+
+
+def create_app(
+    core: HandsCore,
+    *,
+    sync: SyncWorker | None = None,
+    admin_token: str | None = None,
+    on_shutdown_request: Callable[[], None] | None = None,
+    allowed_hosts: frozenset[str] | set[str] = LOCAL_HOSTS,
+) -> FastAPI:
+    app = FastAPI(
+        title="hands 本機 API",
+        version=__version__,
+        description="Agents Neuron Hands v2：經驗、習慣與流程沉澱的資料操作契約。",
+        redoc_url=None,
+    )
+
+    @app.middleware("http")
+    async def host_guard(request: Request, call_next):
+        host = _host_only(request.headers.get("host", ""))
+        if host not in allowed_hosts:
+            return _error(403, "forbidden_host", "只接受本機（127.0.0.1／localhost）的請求。")
+        return await call_next(request)
+
+    @app.exception_handler(HandsError)
+    async def hands_error(request: Request, exc: HandsError) -> JSONResponse:
+        return JSONResponse(status_code=exc.http_status, content={"ok": False, "error": exc.to_dict()})
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        details = []
+        for item in exc.errors():
+            location = ".".join(str(part) for part in item.get("loc", ()) if part not in ("body", "query", "path"))
+            details.append({"field": location or "body", "message": _VALIDATION_MESSAGES.get(item.get("type"), item.get("msg", "無效"))})
+        message = "請求格式無效：" + "；".join(f"{d['field']} {d['message']}" for d in details[:5])
+        return _error(400, "invalid_input", message, details=details)
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        if is_busy_error(exc):
+            busy = Busy("資料庫忙碌中，操作未完成，請稍後重試。")
+            return JSONResponse(status_code=busy.http_status, content={"ok": False, "error": busy.to_dict()})
+        log.exception("未預期錯誤：%s %s", request.method, request.url.path)
+        return _error(
+            500,
+            "internal_error",
+            f"服務內部錯誤（{exc.__class__.__name__}），操作未完成；詳情見 ~/.hands/logs/service.log。",
+        )
+
+    def sync_brief() -> dict[str, Any]:
+        if sync is None:
+            return {"enabled": False}
+        status = sync.status()
+        return {
+            "enabled": True,
+            "state": status["state"],
+            "scheduled": status["scheduled"],
+            "pending_push": status["pending_push"],
+            "last_error": status["last_error"],
+            "last_snapshot_data_version": status["last_snapshot_data_version"],
+        }
+
+    @app.get("/v1/health")
+    def health() -> dict[str, Any]:
+        return {
+            "ok": True,
+            "service": "hands",
+            "version": __version__,
+            "api_version": API_VERSION,
+            "pid": os.getpid(),
+            **core.health(),
+            "cache": core.cache.stats(),
+            "sync": sync.status() if sync is not None else {"enabled": False},
+        }
+
+    @app.get("/v1/domains")
+    def domains() -> dict[str, Any]:
+        return {"ok": True, "items": core.list_domains()}
+
+    @app.get("/v1/overview")
+    def overview_get(include_disabled: bool = False) -> dict[str, Any]:
+        return {"ok": True, **core.overview({"include_disabled": include_disabled})}
+
+    @app.post("/v1/overview")
+    def overview_post(payload: dict = Body(default={})) -> dict[str, Any]:
+        return {"ok": True, **core.overview(payload)}
+
+    @app.get("/v1/find")
+    def find_get(
+        q: str | None = None,
+        kind: str | None = None,
+        domain: str | None = None,
+        limit: int = 10,
+        offset: int = 0,
+        include_disabled: bool = False,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"limit": limit, "offset": offset, "include_disabled": include_disabled}
+        if q is not None:
+            payload["query"] = q
+        if kind is not None:
+            payload["kind"] = kind
+        if domain is not None:
+            payload["domain"] = domain
+        return {"ok": True, **core.find(payload)}
+
+    @app.post("/v1/find")
+    def find_post(payload: dict = Body(default={})) -> dict[str, Any]:
+        return {"ok": True, **core.find(payload)}
+
+    @app.post("/v1/get")
+    def get(payload: dict = Body(...)) -> dict[str, Any]:
+        return {"ok": True, **core.get(payload)}
+
+    @app.post("/v1/memories", status_code=201)
+    def create(response: Response, payload: dict = Body(...)) -> dict[str, Any]:
+        result = core.create(payload)
+        if result["result"] != "created" or result.get("replayed"):
+            response.status_code = 200
+        return {"ok": True, **result, "sync": sync_brief()}
+
+    @app.patch("/v1/memories/{memory_id}")
+    def update(memory_id: str, payload: dict = Body(...)) -> dict[str, Any]:
+        return {"ok": True, **core.update(memory_id, payload), "sync": sync_brief()}
+
+    @app.get("/v1/sync")
+    def sync_status(wait: float = 0.0, data_version: int | None = None) -> dict[str, Any]:
+        if sync is None:
+            return {"ok": True, "sync": {"enabled": False}}
+        if wait > 0:
+            target = data_version if data_version is not None else core.data_version()
+            return {"ok": True, "sync": sync.wait(target, min(wait, 60.0))}
+        return {"ok": True, "sync": sync.status()}
+
+    @app.post("/v1/sync")
+    def sync_now() -> dict[str, Any]:
+        if sync is None:
+            return {"ok": True, "sync": {"enabled": False}}
+        sync.request()
+        sync.retry_now()
+        return {"ok": True, "sync": sync.status()}
+
+    @app.post("/v1/admin/shutdown")
+    def shutdown(request: Request) -> Any:
+        token = request.headers.get("x-hands-token", "")
+        if not admin_token or not secrets.compare_digest(token, admin_token):
+            return _error(403, "forbidden", "需要 state/service.json 內的管理權杖。")
+        if on_shutdown_request is not None:
+            on_shutdown_request()
+        return {"ok": True, "message": "服務即將關閉。"}
+
+    return app

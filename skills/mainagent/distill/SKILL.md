@@ -1,0 +1,96 @@
+---
+name: hands-distill
+description: hands 沉澱（主 Agent）：把目前這段對話中的工作經驗、操作習慣、規範與流程／SOP 萃取、比對既有成果後保存到 hands，並回報新增或更新了什麼。使用者說「幫我沉澱這段對話」「把這段對話的經驗／習慣／流程存進 hands」「整理這次工作經驗」「用 hands 沉澱」時使用。Use when the user asks hands to distill this conversation into reusable experiences, habits, standards or procedures.
+---
+
+# hands 沉澱：把這段對話變成可重用成果
+
+你是主 Agent，負責協調「萃取 → 分類 → 比對 → 保存 → 讀回 → 回報」。語意判斷由你與 subagent 做；保存一律透過 hands 本機 API，不直接改 SQLite、不拼 SQL、不自動生成新的 skill。欄位與正文寫法見 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，開始前先讀它。
+
+## 範圍
+
+- 預設處理這個 session 目前可取得的全部對話；使用者指定任務或主題時只處理相關部分。
+- 你只能對實際可取得的內容負責。對話曾被壓縮（看得到壓縮摘要）、開頭缺漏或你沒有讀到的部分，要在回報中明說覆蓋範圍，不可假稱讀到完整原文。
+- 需要回讀原文細節時，可用 `{{HANDS_CLI}} sessions render <session_id> --offset <N>` 讀宿主紀錄（只讀，分頁）。
+
+## 呼叫 hands（Bash 工具）
+
+hands 指令會在需要時自動啟動本機服務。請求內容一律用 heredoc 以 UTF-8 從標準輸入送出（不要把中文放在命令列參數）：
+
+```bash
+{{HANDS_CLI}} call POST /v1/find --stdin <<'HANDS_JSON'
+{"query": "要查的詞", "limit": 10}
+HANDS_JSON
+```
+
+| 用途 | 指令 |
+|---|---|
+| 取得目前 session（來源） | `{{HANDS_CLI}} sessions current --cwd "$(pwd)"` |
+| 查找摘要 | `call POST /v1/find`：`{"query", "kind", "domain", "limit", "offset", "include_disabled"}`，皆選填 |
+| 讀全文（比對用，不計次） | `call POST /v1/get`：`{"ids": [...], "purpose": "maintenance"}` |
+| 新增 | `call POST /v1/memories`：欄位見 content-guide.md |
+| 更新 | `call PATCH /v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...], "relations": [...]}` |
+| 同步狀態 | `{{HANDS_CLI}} call GET /v1/sync --param wait=20` |
+
+若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST /v1/find --file <檔案>`（路徑同上方指令）。
+
+## 步驟
+
+### 1. 確認範圍與來源
+
+1. 執行 `sessions current` 取得 `agent_tool`、`session_id`、`title`；`identified_by` 若是「推定」，回報時註明。
+2. 判斷要處理的對話範圍與缺漏。
+
+### 2. 萃取（委派 subagent）
+
+- 依工作量決定是否委派、分幾段。對話短可自己依 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 的規則萃取；對話長時分段，每段委派一個 subagent（Task／Agent 工具，general-purpose）。
+- subagent 看不到你的對話內容。委派 prompt 要包含：
+  - 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示。」
+  - 這一段的對話原文（或 `sessions render` 的指令與 offset 範圍）、session 資訊、使用者指定的主題（若有）。
+- 收回各段候選後，由你整體核對：前後糾正、否定、範圍縮小與例外；同一事項跨段重述只算一筆；一次性要求不永久化。
+
+### 3. 分類
+
+- 依 `{{SKILLS_DIR}}/hands-classify/SKILL.md` 的規則判斷 kind、domain、applies_when；候選多或界線模糊時委派 subagent（同樣先讀該檔）。
+
+### 4. 比對既有成果
+
+- 對每個候選用 find 查（標題詞、工具名、錯誤訊息；換詞再查），把可能相關的成果用 get（purpose=maintenance）讀全文與目前版次。
+- 需要時委派 subagent 依 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 比對，提供候選與既有成果全文。
+- 你核對建議並決定：
+  - 新增：沒有涵蓋的新內容；不同情境的做法可以並存。
+  - 更新：補充或修正既有成果，沿用 ID，帶 `expected_revision`（目前版次）、`change_reason` 與本次來源。
+  - 略過：完全重複或已被涵蓋、一次性要求、證據不足。
+  - 未解衝突：不覆蓋既有成果，列入回報。
+
+### 5. 保存
+
+- 每筆新增／更新一個請求，`request_id` 依 content-guide.md 規則產生；同一請求重送沿用同一 ID 與內容。
+- 新增請求要帶 `sources`：`[{"agent_tool": "claude-code", "session_id": "<步驟 1 取得>", "session_title": "<標題>", "locator": "<支持此成果的位置>"}]`。
+- 依回應處理：
+
+| 回應 | 處理 |
+|---|---|
+| `result: created／updated` | 記下 id 與 revision |
+| `result: duplicate` | 已有完全相同內容，列為略過（附既有 id） |
+| `result: no_change` | 沒有實際變更，列為略過 |
+| `version_conflict`（409） | 重新 get 最新版、重新比對後再決定；不可直接覆蓋 |
+| `invalid_input`（400） | 依 `details` 修正內容，用新的 request_id 重送 |
+| `duplicate_content`（409） | 更新後會與另一筆成果相同：改為略過或重新比對 |
+| `retryable: true` 或 `service_unavailable` | 同一 request_id 原樣重試，最多 3 次 |
+| 其他錯誤 | 停止該筆，如實回報錯誤碼與訊息 |
+
+### 6. 讀回核對
+
+對保存成功的 id 用 get（purpose=maintenance）讀回，核對標題、摘要、正文重點、來源 session_id 與版次。
+
+### 7. 回報（繁體中文，簡潔）
+
+1. 覆蓋範圍：處理了哪些內容、session_id、有無壓縮或缺漏。
+2. 新增：id、標題、類型、版次。
+3. 更新：id、標題、舊版次 → 新版次、修改原因。
+4. 略過：項目與原因（重複／已涵蓋／一次性／證據不足）。
+5. 未解衝突與未完成：原因、錯誤碼。
+6. 保存與同步分開說：「本機已保存 N 筆」；同步狀態用 `call GET /v1/sync --param wait=20` 查，`synced` 才說已同步，`pending_push` 要說「待補推」與原因。
+
+沒有值得保存的內容時，直接說明並列出檢查過、未收錄的理由。不要為了有產出而保存。
