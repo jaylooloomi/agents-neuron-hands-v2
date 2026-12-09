@@ -50,7 +50,11 @@
 
 ## 待使用者決定或協助
 
-1. **真實宿主驗收需要 CLI 登入。** 請在終端機執行 `C:\Users\User\.local\bin\claude.exe auth login`（Agent 不能代為登入）。登入後依 [host-observations](docs/dev/evidence/2026-12-10-host-observations.md) 的程序驗收。
+1. **真實宿主驗收需要使用者啟動。** 以下兩個方式擇一：
+   - **啟動 hands-host-test 卡片**：在桌面版開新 session，不需要 CLI 登入。這個資料夾已備妥 git-excluded 的測試 skills 與 ClaudeX deny 設定。
+   - **登入 CLI**：在終端機執行 `C:\Users\User\.local\bin\claude.exe auth login`（Agent 不能代為登入），之後依 [host-observations](docs/dev/evidence/2026-12-10-host-observations.md) 的程序以 `claude -p` 驗收。
+
+   驗收結束後要刪除 repo 內 git-excluded 的 `.claude/` 與 `hostcheck/`。
 2. **正式環境安裝。** 這會在三個位置寫入資料：
    - clone 資料專案到 D:/git；
    - 安裝 skills 到 ~/.claude/skills；
