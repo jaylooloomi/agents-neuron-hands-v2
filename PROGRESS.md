@@ -78,5 +78,13 @@
    - adjust、batch-distill、organize 各跑一輪。
 
    結果寫入 docs/dev/evidence/。
+
+   已備妥隔離測試專案，暫存在 session scratchpad，重開機可能被清除；被清除時依 host-observations 的步驟 1 重建：
+
+   | 項目 | 位置 |
+   |---|---|
+   | 測試專案 | `C:/Users/User/AppData/Local/Temp/claude/s/859437876749/scratchpad/host-acceptance/project`（9 個專案層 skills、ClaudeX 寫入工具 deny 設定） |
+   | HANDS_HOME | `…/host-acceptance/hands-home` |
+   | 本機 bare 遠端 | `…/host-acceptance/remote/agents-neuron-hands-memory-v2.git` |
 2. 使用者同意後做正式環境安裝，並核對安裝回報與首次同步。
 3. 依宿主驗收結果調整 skills 文字。

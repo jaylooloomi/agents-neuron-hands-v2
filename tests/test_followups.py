@@ -183,6 +183,12 @@ def test_schema_v1_database_is_backed_up_and_migrated(db_path, tmp_path):
     assert backup.exists() and schema.open_checked(backup)["schema_version"] == 1
     assert HandsCore(db_path).get({"ids": [mid], "purpose": "maintenance"})["items"][0]["id"] == mid
     assert schema.ensure_current(db_path, tmp_path / "backup")["migrated"] == []
+    # 另一個程序以過時的版本資訊再遷移一次：交易內重讀版本後直接略過，不報錯。
+    conn = sqlite3.connect(db_path)
+    try:
+        assert schema.migrate(conn, 1) == []
+    finally:
+        conn.close()
 
 
 # ---------------------------------------------------------------------- API

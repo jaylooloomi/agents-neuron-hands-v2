@@ -105,7 +105,7 @@ hands service stop --force  # 服務沒有回應時
 
 ## 排程（S07）：範本，尚未建立
 
-> 使用者尚未決定以下事項，所以 hands **沒有建立任何排程**：排程工具、執行時間、處理範圍、預算與失敗通知。以下只是決定後可以採用的範本，未在本機驗證。
+> 使用者尚未決定以下事項，所以 hands **沒有建立任何排程**：排程工具、執行時間、處理範圍、預算與失敗通知。以下只是決定後可以採用的範本：旗標已對照本機 claude.exe 2.1.322 的 `--help`，但沒有實際執行過（CLI 未登入）。
 
 | 選項 | 適用 | 限制 |
 |---|---|---|
@@ -119,7 +119,7 @@ Windows 工作排程器範本（決定時間與範圍後才建立）：
 # 範本：未建立。<專案目錄>、時間、範圍、session 上限都需依使用者決定填入。
 $claude = "$env:USERPROFILE\.local\bin\claude.exe"
 $prompt = '用 hands 批次沉澱昨天在這個專案的對話，最多處理 10 個 session；遇到需要判斷的衝突只列入回報、不要覆蓋既有成果。'
-$action = New-ScheduledTaskAction -Execute $claude -Argument "-p `"$prompt`" --max-turns 200" -WorkingDirectory '<專案目錄>'
+$action = New-ScheduledTaskAction -Execute $claude -Argument "-p `"$prompt`" --max-budget-usd 3" -WorkingDirectory '<專案目錄>'
 $trigger = New-ScheduledTaskTrigger -Daily -At 2:00am
 # Register-ScheduledTask -TaskName 'hands-nightly-batch' -Action $action -Trigger $trigger   ← 使用者同意後才執行
 ```

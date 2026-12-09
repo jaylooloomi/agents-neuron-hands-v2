@@ -261,15 +261,19 @@ def check_compatible(conn: sqlite3.Connection) -> int:
 def migrate(conn: sqlite3.Connection, from_version: int) -> list[str]:
     """依序套用遷移（在單一寫入交易內）。只新增結構，不改動既有內容。"""
     applied: list[str] = []
-    version = from_version
     with db.write_txn(conn):
+        # 在寫入交易內重新讀取版本：另一個程序可能已先完成遷移（例如服務啟動與安裝同時發生）。
+        row = conn.execute("SELECT value FROM ops_meta WHERE key = 'schema_version'").fetchone()
+        version = int(row[0]) if row is not None else from_version
+        if version >= SCHEMA_VERSION:
+            return applied
         if version < 2:
             for statement in _statements(DDL_V2):
                 conn.execute(statement)
             applied.append("2：新增批次沉澱運作表")
             version = 2
         if version != SCHEMA_VERSION:
-            raise IncompatibleDatabase(f"沒有從 schema {from_version} 遷移到 {SCHEMA_VERSION} 的程序。")
+            raise IncompatibleDatabase(f"沒有從 schema {version} 遷移到 {SCHEMA_VERSION} 的程序。")
         conn.execute("UPDATE ops_meta SET value = ? WHERE key = 'schema_version'", (str(SCHEMA_VERSION),))
     return applied
 

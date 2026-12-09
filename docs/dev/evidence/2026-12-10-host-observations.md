@@ -47,4 +47,22 @@ CLI 端到端執行與自動測試不能取代這一項。
 6. **查詢。** 開新的 session，貼上 S02 第二段 prompt，任務填「部署前檢查」。預期依摘要選擇後讀全文，回報來源；改填無關任務時，預期直接回報查無結果。
 7. **保存證據。** 把每輪的輸出與工作庫狀態存到這個資料夾，標明哪些項目通過、哪些未通過。
 
+**無人值守執行的指令。** 以下旗標都已對照本機 claude.exe 2.1.322 的 `--help`，在測試專案目錄執行：
+
+```bash
+claude -p "<prompt>" --session-id <自訂 UUID> \
+  --setting-sources project,local --strict-mcp-config \
+  --allowedTools "Bash,Read,Write,Task,Glob,Grep" --max-budget-usd 3 --output-format json
+# 下一輪：claude -p "<prompt>" --resume <同一 UUID> …（其餘旗標相同）
+```
+
+各旗標的作用：
+
+- `--strict-mcp-config` 不載入任何 MCP 伺服器，所以 ClaudeX MCP 不會出現。
+- `--setting-sources project,local` 不讀使用者層設定。
+- `--session-id` 讓核對來源 session_id 有確定的答案。
+- `--max-budget-usd` 限制花費。
+
+使用者層的 `~/.claude/skills`（含 claudex-memory）是否仍會載入，要在第一輪輸出中確認。若仍會載入，改用隔離的 CLAUDE_CONFIG_DIR：需要使用者在該目錄另外登入一次。
+
 **另一種方式：** 在桌面版開一個指向測試專案的新 session，由使用者貼上同樣的 prompt。這種方式不需要 CLI 登入，但 CLAUDE_CONFIG_DIR 無法隔離（會一起載入使用者的其他 skills 與 MCP），所以仍需要步驟 2 的 deny 設定。
