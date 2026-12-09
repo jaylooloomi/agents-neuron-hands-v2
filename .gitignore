@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.pytest_cache/
+
+# 本機執行資料不進工具庫（正式資料在 ~/.hands 與 hands-memory 資料專案）
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.tmp
+
+# 驗收時的暫存輸出（證據摘要另存於 docs/dev/evidence/）
+.acceptance-tmp/
