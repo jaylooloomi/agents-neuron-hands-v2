@@ -61,6 +61,11 @@
    - 推薦：保留已確認的範例文字，提示改說「用 hands …」或 `/hands-distill`（已加入安裝回報、README 與 operations）。
    - 另一個選項：把 S02 範例改成以「用 hands」開頭。這會改動已確認的 S02 文字，需要使用者決定。
 4. **S07 排程。** 需要決定排程工具、時間、範圍、預算與失敗通知；範本見 operations.md。目前不建立任何排程。
+5. **推送工具程式碼。**
+   - 現況：2026-12-10 以唯讀的 `git ls-remote` 確認，GitHub 上的工具倉庫與資料倉庫目前都沒有任何分支。本機只有 `feature/hands-v2`。
+   - 影響：README 與 INSTALL 的「依 GitHub 上的 INSTALL.md 一句話安裝」要等推送後才能運作；在本機 checkout 直接執行 bootstrap 不受影響。
+   - 推薦：推送 `feature/hands-v2`，再以它建立 main（或開 PR 審閱）。
+   - 需使用者另行授權。
 
 ## 目前失敗與風險
 
