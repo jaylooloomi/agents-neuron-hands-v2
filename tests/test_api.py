@@ -30,7 +30,7 @@ def test_health_reports_versions_and_db(client):
     body = client.get("/v1/health").json()
     assert body["ok"] is True and body["service"] == "hands"
     assert body["version"] == __version__ and body["api_version"] == API_VERSION
-    assert body["db_ok"] is True and body["schema_version"] == 1 and body["sync"] == {"enabled": False}
+    assert body["db_ok"] is True and body["schema_version"] == 2 and body["sync"] == {"enabled": False}
 
 
 def test_domains(client):

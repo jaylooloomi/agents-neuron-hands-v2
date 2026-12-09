@@ -18,7 +18,7 @@ description: hands 沉澱（主 Agent）：把目前這段對話中的工作經�
 hands 指令會在需要時自動啟動本機服務。請求內容一律用 heredoc 以 UTF-8 從標準輸入送出（不要把中文放在命令列參數）：
 
 ```bash
-{{HANDS_CLI}} call POST /v1/find --stdin <<'HANDS_JSON'
+{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'
 {"query": "要查的詞", "limit": 10}
 HANDS_JSON
 ```
@@ -26,13 +26,13 @@ HANDS_JSON
 | 用途 | 指令 |
 |---|---|
 | 取得目前 session（來源） | `{{HANDS_CLI}} sessions current --cwd "$(pwd)"` |
-| 查找摘要 | `call POST /v1/find`：`{"query", "kind", "domain", "limit", "offset", "include_disabled"}`，皆選填 |
-| 讀全文（比對用，不計次） | `call POST /v1/get`：`{"ids": [...], "purpose": "maintenance"}` |
-| 新增 | `call POST /v1/memories`：欄位見 content-guide.md |
-| 更新 | `call PATCH /v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...], "relations": [...]}` |
-| 同步狀態 | `{{HANDS_CLI}} call GET /v1/sync --param wait=20` |
+| 查找摘要 | `call POST v1/find`：`{"query", "kind", "domain", "limit", "offset", "include_disabled"}`，皆選填 |
+| 讀全文（比對用，不計次） | `call POST v1/get`：`{"ids": [...], "purpose": "maintenance"}` |
+| 新增 | `call POST v1/memories`：欄位見 content-guide.md |
+| 更新 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...], "relations": [...]}` |
+| 同步狀態 | `{{HANDS_CLI}} call GET v1/sync --param wait=20` |
 
-若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST /v1/find --file <檔案>`（路徑同上方指令）。
+若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST v1/find --file <檔案>`（路徑同上方指令）。
 
 ## 步驟
 
@@ -91,6 +91,6 @@ HANDS_JSON
 3. 更新：id、標題、舊版次 → 新版次、修改原因。
 4. 略過：項目與原因（重複／已涵蓋／一次性／證據不足）。
 5. 未解衝突與未完成：原因、錯誤碼。
-6. 保存與同步分開說：「本機已保存 N 筆」；同步狀態用 `call GET /v1/sync --param wait=20` 查，`synced` 才說已同步，`pending_push` 要說「待補推」與原因。
+6. 保存與同步分開說：「本機已保存 N 筆」；同步狀態用 `call GET v1/sync --param wait=20` 查，`synced` 才說已同步，`pending_push` 要說「待補推」與原因。
 
 沒有值得保存的內容時，直接說明並列出檢查過、未收錄的理由。不要為了有產出而保存。

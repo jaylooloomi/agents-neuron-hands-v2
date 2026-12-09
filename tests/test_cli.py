@@ -162,3 +162,17 @@ def test_sessions_current_list_and_render(tmp_path, monkeypatch):
     assert "壓縮摘要" in text and "壓縮前的原文無法取得" in text
     page = sessions.render(sid, cwd=str(project), max_chars=50)
     assert page["next_offset"] == 50 and len(page["text"]) == 50
+
+
+def test_api_path_accepts_git_bash_rewritten_and_slashless_forms():
+    from hands.cli.client import api_path
+
+    assert api_path("v1/find") == ("/v1/find", {})
+    assert api_path("/v1/memories/M123/revisions/2") == ("/v1/memories/M123/revisions/2", {})
+    # Windows Git Bash 會把以斜線開頭的參數改寫成 Git 安裝目錄下的 Windows 路徑。
+    assert api_path("C:/Program Files/Git/v1/memories") == ("/v1/memories", {})
+    assert api_path(r"C:\Program Files\Git\v1\sync") == ("/v1/sync", {})
+    assert api_path("v1/sync?wait=20&data_version=3") == ("/v1/sync", {"wait": "20", "data_version": "3"})
+    for bad in ("", "find", "v1/find me", "http://example.com/v1/find"):
+        with pytest.raises(ValueError):
+            api_path(bad)

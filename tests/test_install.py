@@ -87,12 +87,24 @@ def test_fresh_install_then_rerun_preserves_everything(tmp_path, remote, started
     # 驗收 2：skills 可用（攤平成 hands- 前綴、佔位字已換成本機路徑）
     skills_dir = Path(config["skills_dir"])
     installed = sorted(p.name for p in skills_dir.iterdir())
-    assert installed == ["hands-classify", "hands-compare", "hands-distill", "hands-extract", "hands-load"]
+    assert installed == [
+        "hands-adjust",
+        "hands-batch-distill",
+        "hands-classify",
+        "hands-compare",
+        "hands-distill",
+        "hands-extract",
+        "hands-install",
+        "hands-load",
+        "hands-organize",
+    ]
+    install_skill = (skills_dir / "hands-install" / "SKILL.md").read_text(encoding="utf-8")
+    assert str(TOOL_DIR).replace("\\", "/") in install_skill
     distill = (skills_dir / "hands-distill" / "SKILL.md").read_text(encoding="utf-8")
     assert "{{" not in distill and str(layout.root).replace("\\", "/") in distill
     assert distill.startswith("---\nname: hands-distill\n")
     # 驗收 3：SQLite 已建立並可開啟
-    assert schema.open_checked(layout.db_path)["schema_version"] == 1
+    assert schema.open_checked(layout.db_path)["schema_version"] == schema.SCHEMA_VERSION
     # 驗收 4：服務按需啟動、健康檢查與唯讀查詢成功
     info = service.read_info(layout)
     assert info and service.status(layout)["running"] is True

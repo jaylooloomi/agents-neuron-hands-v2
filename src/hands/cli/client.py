@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -11,6 +12,29 @@ from typing import Any
 
 class ServiceUnavailable(Exception):
     """連不上服務（未啟動、連接埠錯誤或程序卡住）。"""
+
+
+# Windows 的 Git Bash（Claude Code 的 Bash 工具）會把 /v1/find 這類以斜線開頭的參數
+# 改寫成 C:/Program Files/Git/v1/find 再交給 Windows 程式。
+_MSYS_REWRITTEN = re.compile(r"^[A-Za-z]:/.*?(/v1(?:/.*)?)$")
+_API_PATH = re.compile(r"^/v\d+(?:/[A-Za-z0-9._~\-]+)*/?$")
+
+
+def api_path(raw: str) -> tuple[str, dict[str, str]]:
+    """把命令列給的 API 路徑正規化為 /v1/...，並拆出查詢字串。
+
+    接受 v1/find（skills 採用，Git Bash 不會改寫）、/v1/find，以及被 Git Bash 改寫過的形式。
+    """
+    text = raw.strip().replace("\\", "/")
+    path, _, query = text.partition("?")
+    rewritten = _MSYS_REWRITTEN.match(path)
+    if rewritten:
+        path = rewritten.group(1)
+    if not path.startswith("/"):
+        path = "/" + path
+    if not _API_PATH.match(path):
+        raise ValueError(f"API 路徑無效：{raw!r}；請寫成 v1/find、v1/memories/<id> 這類形式。")
+    return path, dict(urllib.parse.parse_qsl(query, keep_blank_values=True))
 
 
 def request(

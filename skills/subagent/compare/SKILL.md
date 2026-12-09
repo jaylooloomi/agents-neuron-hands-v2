@@ -11,7 +11,7 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 
 - 候選成果（萃取結果）。
 - 既有成果的全文：id、current_revision、title、summary、keywords、kind、content_md、applies_when、basis、verification_status、status、sources。
-  - 主 Agent 沒有提供時，你可以自己查：`{{HANDS_CLI}} call POST /v1/find --stdin`（heredoc 送 `{"query": "..."}`），再用 `call POST /v1/get` 送 `{"ids": [...], "purpose": "maintenance"}` 讀全文（維護讀取不計次）。
+  - 主 Agent 沒有提供時，你可以自己查：`{{HANDS_CLI}} call POST v1/find --stdin`（heredoc 送 `{"query": "..."}`），再用 `call POST v1/get` 送 `{"ids": [...], "purpose": "maintenance"}` 讀全文（維護讀取不計次）。
 
 ## 判斷
 

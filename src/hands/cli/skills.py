@@ -39,8 +39,9 @@ def cli_command(layout: HomeLayout, python: str | None = None) -> str:
     return f'{prefix} --home "{posix(layout.root)}"'
 
 
-def render_variables(layout: HomeLayout, skills_dir: Path, python: str | None = None) -> dict[str, str]:
+def render_variables(layout: HomeLayout, skills_dir: Path, python: str | None = None, tool_dir: Path | None = None) -> dict[str, str]:
     return {
+        "TOOL_DIR": posix(tool_dir) if tool_dir else "",
         "HANDS_CLI": cli_command(layout, python),
         "HANDS_HOME": posix(layout.root),
         "HANDS_TMP": posix(layout.tmp_dir),

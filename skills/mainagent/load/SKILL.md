@@ -12,16 +12,16 @@ description: hands 載入（主 Agent）：依任務名稱或描述查找 hands 
 hands 指令會在需要時自動啟動本機服務。請求內容用 heredoc 以 UTF-8 從標準輸入送出（不要把中文放在命令列參數）：
 
 ```bash
-{{HANDS_CLI}} call POST /v1/find --stdin <<'HANDS_JSON'
+{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'
 {"query": "任務名稱或關鍵詞", "limit": 10}
 HANDS_JSON
 ```
 
 | 用途 | 指令與內容 |
 |---|---|
-| 概覽（類型／領域分布，選用） | `{{HANDS_CLI}} call GET /v1/overview` |
-| 查找摘要 | `call POST /v1/find`：`{"query", "kind", "domain", "limit", "offset"}`，皆選填；沒有 query 時依更新時間瀏覽 |
-| 展開全文（任務用途，會計次） | `call POST /v1/get`：`{"ids": [...], "purpose": "task", "request_id": "<見下>"}` |
+| 概覽（類型／領域分布，選用） | `{{HANDS_CLI}} call GET v1/overview` |
+| 查找摘要 | `call POST v1/find`：`{"query", "kind", "domain", "limit", "offset"}`，皆選填；沒有 query 時依更新時間瀏覽 |
+| 展開全文（任務用途，會計次） | `call POST v1/get`：`{"ids": [...], "purpose": "task", "request_id": "<見下>"}` |
 
 若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，改用 `--file <檔案>`。
 

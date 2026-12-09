@@ -21,6 +21,7 @@ from ..storage import db, schema
 from ..storage.schema import KINDS
 from ..util import canonical_json, new_id, sha256_text, utcnow_iso
 from . import records, search, validate
+from .batches import BatchStore
 
 log = logging.getLogger("hands.core")
 
@@ -38,6 +39,7 @@ class HandsCore:
     ) -> None:
         self.db_path = Path(db_path)
         self.cache = cache or MemoryCache()
+        self.batches = BatchStore(self)
         self.on_change = on_change
         self._write_lock = threading.RLock()
 
@@ -209,6 +211,142 @@ class HandsCore:
             (fp, exclude_id),
         ).fetchone()
 
+    def _insert_memory(
+        self,
+        conn: sqlite3.Connection,
+        fields: dict[str, Any],
+        domain_id: str | None,
+        sources: list[validate.SourceInput],
+        relations: list[validate.RelationInput],
+        reason: str,
+        fp: str,
+        extra_links: list[tuple[str, str]] | None = None,
+    ) -> tuple[str, list[tuple[str, str]], list[dict[str, str]]]:
+        """在已開啟的寫入交易內新增成果與第 1 版（含來源、關聯與指紋）。呼叫端負責去重檢查與資料版本。"""
+        memory_id = self._unique_id(conn, "M", "memories")
+        now = utcnow_iso()
+        record = {
+            "id": memory_id,
+            "title": fields["title"],
+            "summary": fields["summary"],
+            "keywords": fields["keywords"],
+            "kind": fields["kind"],
+            "domain_id": domain_id,
+            "content_md": fields["content_md"],
+            "applies_when": fields["applies_when"],
+            "basis": fields["basis"],
+            "verification_status": fields["verification_status"],
+            "status": "active",
+            "created_at": now,
+            "updated_at": now,
+        }
+        conn.execute(
+            "INSERT INTO memories (id, title, summary, keywords, kind, domain_id, content_md, applies_when,"
+            " basis, verification_status, status, current_revision, created_at, updated_at, use_count)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, 0)",
+            (
+                memory_id,
+                record["title"],
+                record["summary"],
+                json.dumps(record["keywords"], ensure_ascii=False),
+                record["kind"],
+                domain_id,
+                record["content_md"],
+                record["applies_when"],
+                record["basis"],
+                record["verification_status"],
+                now,
+                now,
+            ),
+        )
+        conn.execute(
+            "INSERT INTO memory_revisions (memory_id, revision, snapshot_json, change_reason, created_at)"
+            " VALUES (?, 1, ?, ?, ?)",
+            (memory_id, records.snapshot_json(record, 1), reason, now),
+        )
+        links: list[tuple[str, str]] = []
+        for source in sources:
+            link = (self._source_id(conn, source), source.locator)
+            if link not in links:
+                links.append(link)
+        for link in extra_links or []:
+            if link not in links:
+                links.append(link)
+        self._link_sources(conn, memory_id, 1, links)
+        added_relations = self._add_relations(conn, memory_id, relations)
+        conn.execute("INSERT INTO ops_fingerprints (memory_id, fingerprint) VALUES (?, ?)", (memory_id, fp))
+        return memory_id, links, added_relations
+
+    def _write_revision(
+        self,
+        conn: sqlite3.Connection,
+        memory_id: str,
+        current: dict[str, Any],
+        proposed: dict[str, Any],
+        changed_fields: list[str],
+        links: list[tuple[str, str]],
+        relations: list[validate.RelationInput],
+        reason: str,
+    ) -> dict[str, Any]:
+        """在已開啟的寫入交易內保存新版本：目前內容、完整版本快照、該版全部來源、關聯與指紋。"""
+        fp = records.fingerprint(proposed["kind"], proposed["content_md"], proposed["applies_when"])
+        if {"kind", "content_md", "applies_when"} & set(changed_fields):
+            other = self._check_fingerprint(conn, fp, exclude_id=memory_id)
+            if other is not None:
+                raise DuplicateContent(
+                    f"更新後的內容會與成果 {other['memory_id']}「{other['title']}」完全相同；請改為比對後合併或略過。",
+                    details={"id": memory_id, "duplicate_of": other["memory_id"]},
+                )
+        expected = current["current_revision"]
+        revision = expected + 1
+        now = utcnow_iso()
+        proposed = dict(proposed, updated_at=now)
+        cursor = conn.execute(
+            "UPDATE memories SET title = ?, summary = ?, keywords = ?, kind = ?, domain_id = ?, content_md = ?,"
+            " applies_when = ?, basis = ?, verification_status = ?, status = ?, current_revision = ?, updated_at = ?"
+            " WHERE id = ? AND current_revision = ?",
+            (
+                proposed["title"],
+                proposed["summary"],
+                json.dumps(proposed["keywords"], ensure_ascii=False),
+                proposed["kind"],
+                proposed["domain_id"],
+                proposed["content_md"],
+                proposed["applies_when"],
+                proposed["basis"],
+                proposed["verification_status"],
+                proposed["status"],
+                revision,
+                now,
+                memory_id,
+                expected,
+            ),
+        )
+        if cursor.rowcount != 1:  # 理論上不會發生：已在同一個寫入交易內檢查版本
+            raise VersionConflict(f"{memory_id} 在保存時版本已改變，請重新讀取。", details={"id": memory_id})
+        conn.execute(
+            "INSERT INTO memory_revisions (memory_id, revision, snapshot_json, change_reason, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (memory_id, revision, records.snapshot_json(proposed, revision), reason, now),
+        )
+        self._link_sources(conn, memory_id, revision, links)
+        added_relations = self._add_relations(conn, memory_id, relations)
+        conn.execute("UPDATE ops_fingerprints SET fingerprint = ? WHERE memory_id = ?", (fp, memory_id))
+        return {"revision": revision, "previous_revision": expected, "relations_added": added_relations}
+
+    def _pending_relations(
+        self, conn: sqlite3.Connection, memory_id: str, relations: list[validate.RelationInput]
+    ) -> list[validate.RelationInput]:
+        return [
+            r
+            for r in relations
+            if conn.execute(
+                "SELECT 1 FROM memory_relations WHERE from_memory_id = ? AND relation_type = ? AND to_memory_id = ?",
+                (memory_id, r.relation_type, r.to_memory_id),
+            ).fetchone()
+            is None
+        ]
+
     # ------------------------------------------------------------------ 新增
 
     def create(self, payload: Any) -> dict[str, Any]:
@@ -254,56 +392,7 @@ class HandsCore:
                     }
                     self._remember(conn, request_id, "create", duplicate["memory_id"], payload_hash, result)
                     return {**result, "replayed": False}
-                memory_id = self._unique_id(conn, "M", "memories")
-                now = utcnow_iso()
-                record = {
-                    "id": memory_id,
-                    "title": fields["title"],
-                    "summary": fields["summary"],
-                    "keywords": fields["keywords"],
-                    "kind": fields["kind"],
-                    "domain_id": domain_id,
-                    "content_md": fields["content_md"],
-                    "applies_when": fields["applies_when"],
-                    "basis": fields["basis"],
-                    "verification_status": fields["verification_status"],
-                    "status": "active",
-                    "created_at": now,
-                    "updated_at": now,
-                }
-                conn.execute(
-                    "INSERT INTO memories (id, title, summary, keywords, kind, domain_id, content_md, applies_when,"
-                    " basis, verification_status, status, current_revision, created_at, updated_at, use_count)"
-                    " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, 0)",
-                    (
-                        memory_id,
-                        record["title"],
-                        record["summary"],
-                        json.dumps(record["keywords"], ensure_ascii=False),
-                        record["kind"],
-                        domain_id,
-                        record["content_md"],
-                        record["applies_when"],
-                        record["basis"],
-                        record["verification_status"],
-                        "active",
-                        now,
-                        now,
-                    ),
-                )
-                conn.execute(
-                    "INSERT INTO memory_revisions (memory_id, revision, snapshot_json, change_reason, created_at)"
-                    " VALUES (?, 1, ?, ?, ?)",
-                    (memory_id, records.snapshot_json(record, 1), reason, now),
-                )
-                links: list[tuple[str, str]] = []
-                for source in sources:
-                    link = (self._source_id(conn, source), source.locator)
-                    if link not in links:
-                        links.append(link)
-                self._link_sources(conn, memory_id, 1, links)
-                added_relations = self._add_relations(conn, memory_id, relations)
-                conn.execute("INSERT INTO ops_fingerprints (memory_id, fingerprint) VALUES (?, ?)", (memory_id, fp))
+                memory_id, links, added_relations = self._insert_memory(conn, fields, domain_id, sources, relations, reason, fp)
                 data_version = schema.bump_data_version(conn)
                 result = {
                     "result": "created",
@@ -385,15 +474,7 @@ class HandsCore:
                     link = (self._source_id(conn, source), source.locator)
                     if link not in old_links and link not in added_links:
                         added_links.append(link)
-                pending_relations = [
-                    r
-                    for r in relations
-                    if conn.execute(
-                        "SELECT 1 FROM memory_relations WHERE from_memory_id = ? AND relation_type = ? AND to_memory_id = ?",
-                        (memory_id, r.relation_type, r.to_memory_id),
-                    ).fetchone()
-                    is None
-                ]
+                pending_relations = self._pending_relations(conn, memory_id, relations)
                 if not changed_fields and not added_links and not pending_relations:
                     result = {
                         "result": "no_change",
@@ -404,49 +485,12 @@ class HandsCore:
                     }
                     self._remember(conn, request_id, "update", memory_id, payload_hash, result)
                     return {**result, "replayed": False}
-                fp = records.fingerprint(proposed["kind"], proposed["content_md"], proposed["applies_when"])
-                if {"kind", "content_md", "applies_when"} & set(changed_fields):
-                    other = self._check_fingerprint(conn, fp, exclude_id=memory_id)
-                    if other is not None:
-                        raise DuplicateContent(
-                            f"更新後的內容會與成果 {other['memory_id']}「{other['title']}」完全相同；請改為比對後合併或略過。",
-                            details={"id": memory_id, "duplicate_of": other["memory_id"]},
-                        )
-                revision = current["current_revision"] + 1
-                now = utcnow_iso()
-                proposed["updated_at"] = now
-                cursor = conn.execute(
-                    "UPDATE memories SET title = ?, summary = ?, keywords = ?, kind = ?, domain_id = ?, content_md = ?,"
-                    " applies_when = ?, basis = ?, verification_status = ?, status = ?, current_revision = ?, updated_at = ?"
-                    " WHERE id = ? AND current_revision = ?",
-                    (
-                        proposed["title"],
-                        proposed["summary"],
-                        json.dumps(proposed["keywords"], ensure_ascii=False),
-                        proposed["kind"],
-                        proposed["domain_id"],
-                        proposed["content_md"],
-                        proposed["applies_when"],
-                        proposed["basis"],
-                        proposed["verification_status"],
-                        proposed["status"],
-                        revision,
-                        now,
-                        memory_id,
-                        expected,
-                    ),
-                )
-                if cursor.rowcount != 1:  # 理論上不會發生：已在同一個寫入交易內檢查版本
-                    raise VersionConflict(f"{memory_id} 在保存時版本已改變，請重新讀取。", details={"id": memory_id})
-                conn.execute(
-                    "INSERT INTO memory_revisions (memory_id, revision, snapshot_json, change_reason, created_at)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    (memory_id, revision, records.snapshot_json(proposed, revision), reason, now),
-                )
                 # 每個版本保存當時全部有效來源：沿用上一版的來源，再加上這次新增的來源。
-                self._link_sources(conn, memory_id, revision, old_links + added_links)
-                added_relations = self._add_relations(conn, memory_id, pending_relations)
-                conn.execute("UPDATE ops_fingerprints SET fingerprint = ? WHERE memory_id = ?", (fp, memory_id))
+                written = self._write_revision(
+                    conn, memory_id, current, proposed, changed_fields, old_links + added_links, pending_relations, reason
+                )
+                revision = written["revision"]
+                added_relations = written["relations_added"]
                 data_version = schema.bump_data_version(conn)
                 result = {
                     "result": "updated",
@@ -461,6 +505,295 @@ class HandsCore:
                 }
                 self._remember(conn, request_id, "update", memory_id, payload_hash, result)
         self._after_write([memory_id], data_version)
+        return {**result, "replayed": False}
+
+    # ------------------------------------------------------------------ 歷史、單筆還原（S06）
+
+    def _revision_sources(self, conn: sqlite3.Connection, memory_id: str, revision: int) -> list[dict[str, Any]]:
+        rows = conn.execute(
+            "SELECT ms.source_id, ms.locator, s.agent_tool, s.session_id, s.session_title, s.agent_name"
+            " FROM memory_sources ms JOIN sources s ON s.id = ms.source_id"
+            " WHERE ms.memory_id = ? AND ms.revision = ? ORDER BY ms.rowid",
+            (memory_id, revision),
+        ).fetchall()
+        return [records.source_view(row) for row in rows]
+
+    def revisions(self, memory_id: str) -> dict[str, Any]:
+        """列出成果的全部版本（不含正文），標出每版改了哪些欄位。維護讀取，不計次。"""
+        memory_id = validate.memory_id(memory_id)
+        with closing(self.connect()) as conn:
+            current = conn.execute("SELECT current_revision, title, status FROM memories WHERE id = ?", (memory_id,)).fetchone()
+            if current is None:
+                raise NotFound(f"找不到成果 {memory_id}", details={"id": memory_id})
+            rows = conn.execute(
+                "SELECT revision, snapshot_json, change_reason, created_at FROM memory_revisions WHERE memory_id = ? ORDER BY revision",
+                (memory_id,),
+            ).fetchall()
+            items = []
+            previous: dict[str, Any] | None = None
+            for row in rows:
+                snapshot = json.loads(row["snapshot_json"])
+                changed = (
+                    [name for name in records.CONTENT_FIELDS if previous is not None and snapshot.get(name) != previous.get(name)]
+                    if previous is not None
+                    else []
+                )
+                items.append(
+                    {
+                        "revision": row["revision"],
+                        "title": snapshot.get("title"),
+                        "status": snapshot.get("status"),
+                        "change_reason": row["change_reason"],
+                        "created_at": row["created_at"],
+                        "changed_fields": changed,
+                        "sources": self._revision_sources(conn, memory_id, row["revision"]),
+                    }
+                )
+                previous = snapshot
+        return {"id": memory_id, "current_revision": current["current_revision"], "items": items}
+
+    def revision(self, memory_id: str, revision: Any) -> dict[str, Any]:
+        """讀取某一版的完整內容快照與該版來源。維護讀取，不計次。"""
+        memory_id = validate.memory_id(memory_id)
+        number = validate.positive_int(revision, field="revision")
+        with closing(self.connect()) as conn:
+            row = conn.execute(
+                "SELECT r.snapshot_json, r.change_reason, r.created_at, m.current_revision FROM memory_revisions r"
+                " JOIN memories m ON m.id = r.memory_id WHERE r.memory_id = ? AND r.revision = ?",
+                (memory_id, number),
+            ).fetchone()
+            if row is None:
+                raise NotFound(f"找不到成果 {memory_id} 的第 {number} 版", details={"id": memory_id, "revision": number})
+            snapshot = json.loads(row["snapshot_json"])
+            domain = None
+            if snapshot.get("domain_id"):
+                d = conn.execute("SELECT id, code, name, status FROM domains WHERE id = ?", (snapshot["domain_id"],)).fetchone()
+                domain = records.domain_view(d)
+            return {
+                "id": memory_id,
+                "revision": number,
+                "current_revision": row["current_revision"],
+                "is_current": number == row["current_revision"],
+                "change_reason": row["change_reason"],
+                "created_at": row["created_at"],
+                "content": {
+                    "title": snapshot.get("title"),
+                    "summary": snapshot.get("summary"),
+                    "keywords": snapshot.get("keywords"),
+                    "kind": snapshot.get("kind"),
+                    "domain": domain,
+                    "content_md": snapshot.get("content_md"),
+                    "applies_when": snapshot.get("applies_when"),
+                    "basis": snapshot.get("basis"),
+                    "verification_status": snapshot.get("verification_status"),
+                    "status": snapshot.get("status"),
+                },
+                "sources": self._revision_sources(conn, memory_id, number),
+            }
+
+    RESTORE_FIELDS = (
+        "title",
+        "summary",
+        "keywords",
+        "kind",
+        "domain_id",
+        "content_md",
+        "applies_when",
+        "basis",
+        "verification_status",
+    )
+
+    def restore(self, memory_id: str, payload: Any) -> dict[str, Any]:
+        """單筆還原：以指定舊版的內容建立新版本（不刪除任何歷史）。啟用／停用狀態維持目前值。"""
+        memory_id = validate.memory_id(memory_id)
+        if not isinstance(payload, dict):
+            raise InvalidInput("請求內容必須是 JSON 物件")
+        c = validate.Collector()
+        validate.reject_unknown(c, payload, ("request_id", "expected_revision", "revision", "change_reason", "sources"))
+        c.raise_if_any("還原請求無效")
+        request_id = validate.request_id(payload.get("request_id"))
+        expected = validate.positive_int(payload.get("expected_revision"), field="expected_revision")
+        target = validate.positive_int(payload.get("revision"), field="revision")
+        reason = validate.change_reason(payload, required=True)
+        new_sources = validate.sources(payload.get("sources"), required=False)
+        payload_hash = sha256_text(
+            canonical_json(
+                {
+                    "op": "restore",
+                    "id": memory_id,
+                    "expected_revision": expected,
+                    "revision": target,
+                    "change_reason": reason,
+                    "sources": [s.as_dict() for s in new_sources],
+                }
+            )
+        )
+        with self._write_lock, closing(self.connect()) as conn:
+            with db.write_txn(conn):
+                replay = self._replay(conn, request_id, "restore", payload_hash)
+                if replay is not None:
+                    return replay
+                row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+                if row is None:
+                    raise NotFound(f"找不到成果 {memory_id}", details={"id": memory_id})
+                current = records.memory_row(row)
+                if current["current_revision"] != expected:
+                    raise VersionConflict(
+                        f"版本衝突：{memory_id} 目前是第 {current['current_revision']} 版，請求預期第 {expected} 版。請重新讀取後再決定。",
+                        details={"id": memory_id, "current_revision": current["current_revision"], "expected_revision": expected},
+                    )
+                old = conn.execute(
+                    "SELECT snapshot_json FROM memory_revisions WHERE memory_id = ? AND revision = ?", (memory_id, target)
+                ).fetchone()
+                if old is None:
+                    raise NotFound(f"找不到成果 {memory_id} 的第 {target} 版", details={"id": memory_id, "revision": target})
+                snapshot = json.loads(old["snapshot_json"])
+                proposed = dict(current)
+                for name in self.RESTORE_FIELDS:
+                    proposed[name] = snapshot.get(name)
+                changed_fields = [name for name in records.CONTENT_FIELDS if proposed[name] != current[name]]
+                # 還原後的內容以該版當時的來源為依據，另可附上這次的新來源。
+                links = self._revision_links(conn, memory_id, target)
+                for source in new_sources:
+                    link = (self._source_id(conn, source), source.locator)
+                    if link not in links:
+                        links.append(link)
+                current_links = self._revision_links(conn, memory_id, current["current_revision"])
+                if not changed_fields and links == current_links:
+                    result = {
+                        "result": "no_change",
+                        "saved": False,
+                        "id": memory_id,
+                        "revision": current["current_revision"],
+                        "message": f"目前內容與第 {target} 版相同，未建立新版本。",
+                    }
+                    self._remember(conn, request_id, "restore", memory_id, payload_hash, result)
+                    return {**result, "replayed": False}
+                full_reason = f"還原至第 {target} 版：{reason}"
+                written = self._write_revision(conn, memory_id, current, proposed, changed_fields, links, [], full_reason)
+                data_version = schema.bump_data_version(conn)
+                result = {
+                    "result": "restored",
+                    "saved": True,
+                    "id": memory_id,
+                    "revision": written["revision"],
+                    "previous_revision": written["previous_revision"],
+                    "restored_from": target,
+                    "changed_fields": changed_fields,
+                    "data_version": data_version,
+                }
+                self._remember(conn, request_id, "restore", memory_id, payload_hash, result)
+        self._after_write([memory_id], data_version)
+        return {**result, "replayed": False}
+
+    # ------------------------------------------------------------------ 合併整理（S09）
+
+    def merge(self, payload: Any) -> dict[str, Any]:
+        """把多筆成果整併成一筆新成果：同一交易內新增合併成果（derived_from 各原成果、沿用原來源），
+        並以修改原因停用被取代的原成果。不刪除任何資料。"""
+        if not isinstance(payload, dict):
+            raise InvalidInput("請求內容必須是 JSON 物件")
+        c = validate.Collector()
+        validate.reject_unknown(c, payload, ("request_id", "memory", "replaces", "change_reason"))
+        c.raise_if_any("合併請求無效")
+        request_id = validate.request_id(payload.get("request_id"))
+        reason = validate.change_reason(payload, required=True)
+        memory = payload.get("memory")
+        if not isinstance(memory, dict):
+            raise InvalidInput("memory 必須是合併後成果的內容物件", details=[{"field": "memory", "message": "格式無效"}])
+        c = validate.Collector()
+        validate.reject_unknown(c, memory, validate.MEMORY_FIELDS + ("sources", "relations", "change_reason"), where="memory.")
+        c.raise_if_any("合併後成果內容無效")
+        fields = validate.memory_fields({k: memory[k] for k in validate.MEMORY_FIELDS if k in memory}, partial=False, where="memory.")
+        sources = validate.sources(memory.get("sources"), required=False)
+        relations = validate.relations(memory.get("relations"))
+        create_reason = validate.change_reason(memory, required=False, default="整併既有成果")
+        replaces_raw = payload.get("replaces")
+        if not isinstance(replaces_raw, list) or not (1 <= len(replaces_raw) <= validate.LIMITS["ids"]):
+            raise InvalidInput("replaces 必須是 1 筆以上被取代成果的清單", details=[{"field": "replaces", "message": "格式無效"}])
+        replaces: list[tuple[str, int]] = []
+        for index, item in enumerate(replaces_raw):
+            if not isinstance(item, dict):
+                raise InvalidInput("replaces 的每一項都需要 id 與 expected_revision", details=[{"field": f"replaces[{index}]", "message": "格式無效"}])
+            replaces.append((validate.memory_id(item.get("id")), validate.positive_int(item.get("expected_revision"), field=f"replaces[{index}].expected_revision")))
+        if len({mid for mid, _ in replaces}) != len(replaces):
+            raise InvalidInput("replaces 不能重複列同一筆成果", details=[{"field": "replaces", "message": "重複"}])
+        payload_hash = sha256_text(
+            canonical_json(
+                {
+                    "op": "merge",
+                    "fields": fields,
+                    "sources": [s.as_dict() for s in sources],
+                    "relations": [r.as_dict() for r in relations],
+                    "create_reason": create_reason,
+                    "replaces": replaces,
+                    "change_reason": reason,
+                }
+            )
+        )
+        with self._write_lock, closing(self.connect()) as conn:
+            with db.write_txn(conn):
+                replay = self._replay(conn, request_id, "merge", payload_hash)
+                if replay is not None:
+                    return replay
+                originals: list[dict[str, Any]] = []
+                for memory_id, expected in replaces:
+                    row = conn.execute("SELECT * FROM memories WHERE id = ?", (memory_id,)).fetchone()
+                    if row is None:
+                        raise NotFound(f"找不到成果 {memory_id}", details={"id": memory_id})
+                    current = records.memory_row(row)
+                    if current["current_revision"] != expected:
+                        raise VersionConflict(
+                            f"版本衝突：{memory_id} 目前是第 {current['current_revision']} 版，請求預期第 {expected} 版。請重新讀取後再整併。",
+                            details={"id": memory_id, "current_revision": current["current_revision"], "expected_revision": expected},
+                        )
+                    if current["status"] != "active":
+                        raise InvalidInput(f"成果 {memory_id} 已停用，不需要再被取代", details=[{"field": "replaces", "message": f"{memory_id} 已停用"}])
+                    originals.append(current)
+                domain_id = self._resolve_domain(conn, fields["domain"], for_write=True)
+                fp = records.fingerprint(fields["kind"], fields["content_md"], fields["applies_when"])
+                duplicate = self._check_fingerprint(conn, fp)
+                if duplicate is not None:
+                    if duplicate["memory_id"] in {mid for mid, _ in replaces}:
+                        raise InvalidInput(
+                            f"合併後的內容與被取代的 {duplicate['memory_id']} 完全相同：請改為更新該筆並停用其他筆。",
+                            details=[{"field": "memory.content_md", "message": "與被取代成果相同"}],
+                        )
+                    raise DuplicateContent(
+                        f"合併後的內容與成果 {duplicate['memory_id']}「{duplicate['title']}」完全相同。",
+                        details={"duplicate_of": duplicate["memory_id"]},
+                    )
+                carried: list[tuple[str, str]] = []
+                for original in originals:
+                    for link in self._revision_links(conn, original["id"], original["current_revision"]):
+                        if link not in carried:
+                            carried.append(link)
+                derived = [validate.RelationInput("derived_from", original["id"]) for original in originals]
+                all_relations = derived + [r for r in relations if r.as_dict() not in [d.as_dict() for d in derived]]
+                new_id, links, added_relations = self._insert_memory(
+                    conn, fields, domain_id, sources, all_relations, create_reason, fp, extra_links=carried
+                )
+                disabled = []
+                for original in originals:
+                    proposed = dict(original, status="disabled")
+                    links_now = self._revision_links(conn, original["id"], original["current_revision"])
+                    written = self._write_revision(
+                        conn, original["id"], original, proposed, ["status"], links_now, [], f"併入 {new_id}：{reason}"
+                    )
+                    disabled.append({"id": original["id"], "revision": written["revision"]})
+                data_version = schema.bump_data_version(conn)
+                result = {
+                    "result": "merged",
+                    "saved": True,
+                    "id": new_id,
+                    "revision": 1,
+                    "sources_linked": len(links),
+                    "relations_added": added_relations,
+                    "disabled": disabled,
+                    "data_version": data_version,
+                }
+                self._remember(conn, request_id, "merge", new_id, payload_hash, result)
+        self._after_write([new_id] + [d["id"] for d in disabled], data_version)
         return {**result, "replayed": False}
 
     # ------------------------------------------------------------------ 讀取

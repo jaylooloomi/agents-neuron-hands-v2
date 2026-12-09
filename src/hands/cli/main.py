@@ -75,7 +75,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("call", help="呼叫本機 HTTP API（自動按需啟動服務）")
     p.add_argument("method", choices=["GET", "POST", "PATCH", "get", "post", "patch"])
-    p.add_argument("path", help="例如 /v1/find")
+    p.add_argument("path", help="例如 v1/find（不加開頭斜線：Git Bash 會改寫 /v1/...）")
     source = p.add_mutually_exclusive_group()
     source.add_argument("--stdin", action="store_true", help="從標準輸入讀取 UTF-8 JSON（Bash heredoc）")
     source.add_argument("--file", help="從 UTF-8 JSON 檔案讀取請求內容")
@@ -233,7 +233,11 @@ def cmd_call(args: argparse.Namespace, layout: HomeLayout) -> int:
     except json.JSONDecodeError as exc:
         _print_json({"ok": False, "error": {"code": "invalid_input", "message": f"請求內容不是合法 JSON：{exc}", "retryable": False}})
         return EXIT_FAILED
-    params = {}
+    try:
+        path, params = client.api_path(args.path)
+    except ValueError as exc:
+        _print_json({"ok": False, "error": {"code": "invalid_input", "message": str(exc), "retryable": False}})
+        return EXIT_USAGE
     for item in args.param:
         key, sep, value = item.partition("=")
         if not sep:
@@ -241,7 +245,7 @@ def cmd_call(args: argparse.Namespace, layout: HomeLayout) -> int:
             return EXIT_USAGE
         params[key] = value
     info = service.ensure(layout, load_config(layout))
-    status, response = client.request(info["base_url"], args.method, args.path, body=body, params=params or None, timeout=args.timeout)
+    status, response = client.request(info["base_url"], args.method, path, body=body, params=params or None, timeout=args.timeout)
     _print_json(response)
     return EXIT_OK if 200 <= status < 300 else EXIT_FAILED
 

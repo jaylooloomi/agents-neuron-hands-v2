@@ -95,7 +95,9 @@ def main(argv: list[str] | None = None) -> int:
         log.error("找不到工作庫 %s，請先執行安裝", layout.db_path)
         return 2
     try:
-        schema.open_checked(layout.db_path)
+        checked = schema.ensure_current(layout.db_path, layout.backup_dir)
+        if checked.get("migrated"):
+            log.info("工作庫已遷移：%s（遷移前備份：%s）", checked["migrated"], checked.get("backup"))
     except HandsError as exc:
         log.error("工作庫無法使用：%s", exc.message)
         return 3

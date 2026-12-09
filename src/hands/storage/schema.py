@@ -6,6 +6,8 @@
 - ops_write_requests：新增／更新／還原的 request_id 與回覆，用於重送識別（持久保存，服務重啟後仍有效）。
 - ops_read_events：任務載入計次的 (request_id, memory_id)，同一邏輯請求重送不重複計次。
 - ops_fingerprints：精確內容去重用的指紋。
+- ops_batch_jobs／ops_batch_items：批次沉澱（S08）的工作與逐 session 進度（schema 2 起）。
+- ops_session_progress：各 session 最近一次成功處理的指紋，避免重複處理未變更的對話（schema 2 起）。
 """
 
 from __future__ import annotations
@@ -18,7 +20,7 @@ from ..errors import IncompatibleDatabase
 from ..util import utcnow_iso
 from . import db
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 CONTENT_TABLES = (
     "domains",
@@ -28,7 +30,9 @@ CONTENT_TABLES = (
     "sources",
     "memory_sources",
 )
-OPS_TABLES = ("ops_meta", "ops_write_requests", "ops_read_events", "ops_fingerprints")
+OPS_TABLES_V1 = ("ops_meta", "ops_write_requests", "ops_read_events", "ops_fingerprints")
+OPS_TABLES = OPS_TABLES_V1 + ("ops_batch_jobs", "ops_batch_items", "ops_session_progress")
+BATCH_ITEM_STATUSES = ("pending", "running", "done", "failed", "skipped")
 
 # 初始領域名稱由擁有者確認；英文代碼為開發時的工程決定。
 INITIAL_DOMAINS = (
@@ -151,6 +155,41 @@ CREATE TABLE ops_fingerprints (
 CREATE INDEX idx_fingerprints_fp ON ops_fingerprints(fingerprint);
 """
 
+# schema 2：批次沉澱進度（只新增運作表，內容表不變）。
+DDL_V2 = f"""
+CREATE TABLE ops_batch_jobs (
+  id          TEXT PRIMARY KEY,
+  title       TEXT NOT NULL,
+  scope_json  TEXT NOT NULL CHECK (json_valid(scope_json)),
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+CREATE TABLE ops_batch_items (
+  job_id        TEXT NOT NULL REFERENCES ops_batch_jobs(id) ON DELETE CASCADE,
+  position      INTEGER NOT NULL,
+  agent_tool    TEXT NOT NULL,
+  session_id    TEXT NOT NULL,
+  session_title TEXT,
+  fingerprint   TEXT,
+  status        TEXT NOT NULL CHECK (status IN ({_in(BATCH_ITEM_STATUSES)})),
+  attempts      INTEGER NOT NULL DEFAULT 0,
+  result_json   TEXT CHECK (result_json IS NULL OR json_valid(result_json)),
+  error         TEXT,
+  updated_at    TEXT NOT NULL,
+  PRIMARY KEY (job_id, agent_tool, session_id)
+);
+CREATE INDEX idx_batch_items_status ON ops_batch_items(job_id, status);
+CREATE TABLE ops_session_progress (
+  agent_tool   TEXT NOT NULL,
+  session_id   TEXT NOT NULL,
+  fingerprint  TEXT,
+  last_job_id  TEXT,
+  result_json  TEXT CHECK (result_json IS NULL OR json_valid(result_json)),
+  processed_at TEXT NOT NULL,
+  PRIMARY KEY (agent_tool, session_id)
+);
+"""
+
 
 def initialize(path: Path) -> dict:
     """建立新資料庫。呼叫端必須先確認檔案不存在；已有資料庫不得以初始化覆蓋。"""
@@ -164,7 +203,7 @@ def initialize(path: Path) -> dict:
         db_uuid = str(uuid.uuid4())
         now = utcnow_iso()
         with db.write_txn(conn):
-            for statement in _statements(DDL):
+            for statement in _statements(DDL) + _statements(DDL_V2):
                 conn.execute(statement)
             conn.executemany(
                 "INSERT INTO domains (id, code, name, status) VALUES (?, ?, ?, 'active')",
@@ -197,7 +236,10 @@ def read_meta(conn: sqlite3.Connection) -> dict[str, str]:
 
 
 def check_compatible(conn: sqlite3.Connection) -> int:
-    """回傳資料庫 schema 版本；不相容時拋出 IncompatibleDatabase，不嘗試修改資料。"""
+    """回傳資料庫 schema 版本；不相容時拋出 IncompatibleDatabase，不嘗試修改資料。
+
+    舊版（較小的 schema_version）視為相容但需要遷移，由 ensure_current() 備份後遷移。
+    """
     meta = read_meta(conn)
     if "schema_version" not in meta:
         raise IncompatibleDatabase("資料庫缺少 schema_version，無法判斷相容性。")
@@ -206,19 +248,61 @@ def check_compatible(conn: sqlite3.Connection) -> int:
         raise IncompatibleDatabase(
             f"資料庫 schema 版本 {version} 比這版工具支援的 {SCHEMA_VERSION} 新；請先更新工具，不要覆蓋資料。"
         )
+    if version < 1:
+        raise IncompatibleDatabase(f"無法辨識的 schema 版本 {version}。")
+    required = CONTENT_TABLES + (OPS_TABLES if version >= 2 else OPS_TABLES_V1)
     tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-    missing = [name for name in CONTENT_TABLES + OPS_TABLES if name not in tables]
+    missing = [name for name in required if name not in tables]
     if missing:
         raise IncompatibleDatabase(f"資料庫缺少資料表：{', '.join(missing)}。")
     return version
 
 
 def migrate(conn: sqlite3.Connection, from_version: int) -> list[str]:
-    """依序套用遷移。目前只有第 1 版，保留框架供後續版本使用。"""
+    """依序套用遷移（在單一寫入交易內）。只新增結構，不改動既有內容。"""
     applied: list[str] = []
-    if from_version == SCHEMA_VERSION:
-        return applied
-    raise IncompatibleDatabase(f"沒有從 schema {from_version} 遷移到 {SCHEMA_VERSION} 的程序。")
+    version = from_version
+    with db.write_txn(conn):
+        if version < 2:
+            for statement in _statements(DDL_V2):
+                conn.execute(statement)
+            applied.append("2：新增批次沉澱運作表")
+            version = 2
+        if version != SCHEMA_VERSION:
+            raise IncompatibleDatabase(f"沒有從 schema {from_version} 遷移到 {SCHEMA_VERSION} 的程序。")
+        conn.execute("UPDATE ops_meta SET value = ? WHERE key = 'schema_version'", (str(SCHEMA_VERSION),))
+    return applied
+
+
+def backup_database(path: Path, backup_dir: Path, label: str) -> Path:
+    """以 SQLite 線上備份 API 複製一份（遷移或還原前使用；備份不自動刪除）。"""
+    backup_dir.mkdir(parents=True, exist_ok=True)
+    stamp = utcnow_iso().replace(":", "").replace("-", "").replace(".", "")
+    target = backup_dir / f"hands-{stamp}-{label}.sqlite"
+    source = db.connect(path)
+    try:
+        dest = sqlite3.connect(str(target))
+        try:
+            source.backup(dest)
+        finally:
+            dest.close()
+    finally:
+        source.close()
+    return target
+
+
+def ensure_current(path: Path, backup_dir: Path) -> dict:
+    """開啟檢查；舊版 schema 先備份再遷移到目前版本。回傳 open_checked 摘要與遷移紀錄。"""
+    info = open_checked(path)
+    if info["schema_version"] == SCHEMA_VERSION:
+        return {**info, "migrated": []}
+    backup = backup_database(path, backup_dir, f"before-schema{SCHEMA_VERSION}")
+    conn = db.connect(path)
+    try:
+        applied = migrate(conn, info["schema_version"])
+    finally:
+        conn.close()
+    return {**open_checked(path), "migrated": applied, "backup": str(backup)}
 
 
 def open_checked(path: Path) -> dict:

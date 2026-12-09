@@ -240,17 +240,15 @@ class Installer:
         db_path = self.layout.db_path
         if db_path.exists():
             try:
-                info = schema.open_checked(db_path)
+                info = schema.ensure_current(db_path, self.layout.backup_dir)
             except HandsError as exc:
                 step.set("error", f"{exc.message}；未修改既有工作庫。", path=str(db_path))
                 return
             counts = info["counts"]
-            step.set(
-                "ok",
-                f"沿用既有工作庫（成果 {counts['memories']} 筆、版本 {counts['memory_revisions']} 筆、資料版本 {info['data_version']}），未覆蓋",
-                path=str(db_path),
-                **info,
-            )
+            message = f"沿用既有工作庫（成果 {counts['memories']} 筆、版本 {counts['memory_revisions']} 筆、資料版本 {info['data_version']}），未覆蓋"
+            if info.get("migrated"):
+                message += f"；已升級資料結構（{'、'.join(info['migrated'])}），升級前備份於 {info.get('backup')}"
+            step.set("changed" if info.get("migrated") else "ok", message, path=str(db_path), **info)
             return
         if self.failed("memory_repo"):
             step.set("blocked", "資料專案不可用；為避免與遠端既有資料分歧，不建立新的工作庫。")
@@ -262,6 +260,7 @@ class Installer:
             if has_snapshot:
                 pull_note = self._fast_forward(repo_dir)
                 manifest = snapshot.restore_snapshot(snapshots_dir, db_path)
+                schema.ensure_current(db_path, self.layout.backup_dir)  # 舊版快照還原後升級結構
                 state = SyncState.load(self.layout.sync_state_file)
                 state.last_snapshot_data_version = manifest["data_version"]
                 state.last_snapshot_sha256 = manifest["sha256"]
@@ -301,7 +300,7 @@ class Installer:
             step.set("error", "找不到工具專案的 skills 原稿；請在 hands 工具 checkout 內執行或指定 --tool-dir。")
             return
         skills_dir = Path(self.config["skills_dir"])
-        variables = skills.render_variables(self.layout, skills_dir)
+        variables = skills.render_variables(self.layout, skills_dir, tool_dir=tool_dir)
         try:
             result = skills.install_skills(self.layout, tool_dir / "skills", skills_dir, variables)
         except (OSError, ValueError) as exc:

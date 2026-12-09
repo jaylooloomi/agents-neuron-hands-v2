@@ -175,6 +175,44 @@ def create_app(
     def update(memory_id: str, payload: dict = Body(...)) -> dict[str, Any]:
         return {"ok": True, **core.update(memory_id, payload), "sync": sync_brief()}
 
+    @app.get("/v1/memories/{memory_id}/revisions")
+    def revisions(memory_id: str) -> dict[str, Any]:
+        return {"ok": True, **core.revisions(memory_id)}
+
+    @app.get("/v1/memories/{memory_id}/revisions/{revision}")
+    def revision(memory_id: str, revision: int) -> dict[str, Any]:
+        return {"ok": True, **core.revision(memory_id, revision)}
+
+    @app.post("/v1/memories/{memory_id}/restore")
+    def restore(memory_id: str, payload: dict = Body(...)) -> dict[str, Any]:
+        return {"ok": True, **core.restore(memory_id, payload), "sync": sync_brief()}
+
+    @app.post("/v1/merge", status_code=201)
+    def merge(response: Response, payload: dict = Body(...)) -> dict[str, Any]:
+        result = core.merge(payload)
+        if result.get("replayed"):
+            response.status_code = 200
+        return {"ok": True, **result, "sync": sync_brief()}
+
+    @app.post("/v1/batches", status_code=201)
+    def batch_create(response: Response, payload: dict = Body(...)) -> dict[str, Any]:
+        result = core.batches.create(payload)
+        if result.get("replayed"):
+            response.status_code = 200
+        return {"ok": True, **result}
+
+    @app.get("/v1/batches")
+    def batch_list(limit: int = 20) -> dict[str, Any]:
+        return {"ok": True, **core.batches.list(limit)}
+
+    @app.get("/v1/batches/{job_id}")
+    def batch_get(job_id: str) -> dict[str, Any]:
+        return {"ok": True, **core.batches.get(job_id)}
+
+    @app.patch("/v1/batches/{job_id}/items")
+    def batch_item(job_id: str, payload: dict = Body(...)) -> dict[str, Any]:
+        return {"ok": True, **core.batches.update_item(job_id, payload)}
+
     @app.get("/v1/sync")
     def sync_status(wait: float = 0.0, data_version: int | None = None) -> dict[str, Any]:
         if sync is None:

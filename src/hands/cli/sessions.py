@@ -88,6 +88,7 @@ def _summary(path: Path) -> dict[str, Any]:
         "user_turns": turns,
         "modified_at": _iso(stat.st_mtime),
         "size_bytes": stat.st_size,
+        "fingerprint": f"{stat.st_size}-{stat.st_mtime_ns}",
         "path": str(path),
     }
 
