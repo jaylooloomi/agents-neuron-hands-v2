@@ -64,6 +64,58 @@ def test_render_shows_narration_without_shifting_turn_numbers(tmp_path):
     assert "改寫摘要" in text and "以 #N.k 標出" in text
 
 
+def test_render_and_list_include_cross_session_messages(tmp_path):
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    sid = "bbbbbbbb-cccc-dddd-eeee-ffffffffffff"
+    base = {"cwd": str(project), "timestamp": "2026-12-10T03:00:00Z"}
+    cross = (
+        "Another Claude session sent a message:\n"
+        '<cross-session-message from="local_dev" from-name="dev-session">\n'
+        "第二輪：只沉澱 CROSS-BODY-7 這個習慣\n"
+        "</cross-session-message>\n"
+        "HOST-TRAILER-NOT-PART-OF-MESSAGE"
+    )
+    entries = [
+        {"type": "user", **base, "message": {"role": "user", "content": "開始驗收"}},
+        _assistant(base, "m1", {"type": "text", "text": "好的。"}),
+        {"type": "queue-operation", "operation": "enqueue", **base, "content": cross},
+        {"type": "user", **base, "isMeta": True, "userType": "external", "message": {"role": "user", "content": cross}},
+        # 一般的 isMeta 訊息（例如宿主附加的指令輸出）仍略過。
+        {"type": "user", **base, "isMeta": True, "message": {"role": "user", "content": "META-NOISE"}},
+        _assistant(base, "m2", {"type": "text", "text": "收到。"}),
+    ]
+    _write(config_dir, project, sid, entries)
+
+    result = sessions.render(sid, cwd=str(project))
+    text = result["text"]
+    assert result["stats"]["cross_session"] == 1 and result["turns"] == 3
+    assert "#2.1 其他 session 傳來的訊息（來自 dev-session（local_dev））" in text
+    assert "CROSS-BODY-7" in text and "HOST-TRAILER" not in text and "META-NOISE" not in text
+    positions = [text.index(mark) for mark in ("#1 使用者", "#2 助手", "#2.1 其他 session", "#3 助手")]
+    assert positions == sorted(positions)
+    assert "不是使用者本人輸入" in text
+
+    listed = {s["session_id"]: s for s in sessions.list_sessions(cwd=str(project))["items"]}
+    assert listed[sid]["user_turns"] == 1 and listed[sid]["cross_session_messages"] == 1
+
+
+def test_render_default_page_fits_the_bash_tool_output_limit(tmp_path):
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    sid = "cccccccc-dddd-eeee-ffff-000000000000"
+    base = {"cwd": str(project), "timestamp": "2026-12-10T04:00:00Z"}
+    entries = [{"type": "user", **base, "message": {"role": "user", "content": f"第 {i} 則：" + "內容" * 400}} for i in range(60)]
+    _write(config_dir, project, sid, entries)
+
+    first = sessions.render(sid, cwd=str(project))
+    assert len(first["text"]) <= 25000 and first["next_offset"] == 25000
+    second = sessions.render(sid, cwd=str(project), offset=first["next_offset"])
+    assert second["text"] and second["text"] != first["text"]
+
+
 def _memory(**overrides) -> dict:
     data = {
         "title": "回報路徑",

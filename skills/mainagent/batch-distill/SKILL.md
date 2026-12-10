@@ -11,8 +11,8 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 
 | 用途 | 指令 |
 |---|---|
-| 列出 sessions | `{{HANDS_CLI}} sessions list --since 2026-12-09 --until 2026-12-09 --cwd "<專案目錄>"`（`--all-projects` 列出所有專案；`--limit N`） |
-| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0 --max-chars 60000` |
+| 列出 sessions | `{{HANDS_CLI}} sessions list --since <YYYY-MM-DD> --until <YYYY-MM-DD> --cwd "<專案目錄>"`（日期依使用者指定，「今天」用 `date +%F` 取得；`--all-projects` 列出所有專案；`--limit N`） |
+| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0`（預設一頁 25000 字，依頁尾的 `--offset` 提示續讀） |
 | 建立批次工作 | `call POST v1/batches`：`{"request_id", "title", "scope": {...}, "items": [{"agent_tool": "claude-code", "session_id", "session_title", "fingerprint"}]}` |
 | 查看批次（接續用） | `{{HANDS_CLI}} call GET v1/batches`、`{{HANDS_CLI}} call GET v1/batches/<批次 id>` |
 | 更新單一 session 進度 | `call PATCH v1/batches/<批次 id>/items`：`{"agent_tool", "session_id", "status": "running|done|failed|skipped", "result": {...}, "error": "..."}` |
@@ -28,13 +28,13 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 3. **建立批次工作**：把清單送到 `POST v1/batches`（`fingerprint` 照 list 的值帶入）。已成功處理過且內容沒變的 session 會自動標為 skipped。
 4. **逐一處理**（依批次的 `next` 欄位）：
    1. PATCH 該 session 為 `running`。
-   2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N> --max-chars 60000` 逐頁讀完該 session（依 next_offset 繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
+   2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N>` 逐頁讀完該 session（一頁 25000 字，依頁尾的 `--offset` 提示繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
       - 指定結果檔 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>.json`，要它用 Write 工具寫入，回覆只寫路徑與一句摘要。
-      - subagent 可能在背景執行：等完成通知再繼續，不要輪詢檔案；收到後用 Read 讀結果檔，不要從回覆文字複製 JSON（細節見 hands-distill 步驟 2）。
+      - subagent 可能在背景執行：等待方式見 hands-distill 步驟 2，不要用 sleep 或 timeout 等待。收到完成通知後用 Read 讀結果檔，不要從回覆文字複製 JSON。
    3. 依 hands-distill 的步驟 3–6 分類、比對（查既有成果，包括本批前面剛保存的）、保存、讀回；來源一律是該 session。
    4. 成功：PATCH `done`，`result` 帶 `{"created": [...], "updated": [...], "skipped": <數>, "conflicts": <數>, "coverage": "..."}`。沒有值得保存的內容也算 done（`result` 註明）。
    5. 失敗：PATCH `failed` 並寫 `error`，繼續下一個 session；不要因單一失敗中止整批。
-5. **接續**：使用者說繼續時，`GET v1/batches` 找到 state 為 open 的批次，從 `next` 接著處理（running 代表上次中斷，重新處理即可；保存有重送識別與精確去重保護）。
+5. **接續**：使用者說繼續時，用 `GET v1/batches` 找到 state 為 open 的批次。清單沒有 `next`，要再讀 `GET v1/batches/<批次 id>` 取得 `next`，從那裡接著處理。running 代表上次中斷，重新處理即可；保存有重送識別與精確去重保護。
 6. **回報**：每個 session 的結果（新增／更新／略過／失敗原因）、總計、仍未完成的項目與接續方式；同步狀態用 `{{HANDS_CLI}} call GET v1/sync --param wait=20` 查，本機保存與遠端同步分開說。
 
 ## 無人值守（排程觸發）時

@@ -11,7 +11,11 @@ description: hands 萃取（subagent 能力）：從指定的對話內容提取�
 
 主 Agent 會提供：對話內容（原文節錄，或用 `{{HANDS_CLI}} sessions render <session_id> --offset <N> --max-chars <M>` 讀取的指示與範圍）、來源資訊（agent_tool、session_id、session_title）、使用者指定的主題（若有），以及結果檔路徑（若有）。只依提供或你實際讀到的內容判斷。
 
-render 的 `#N` 是訊息編號。`#N.k 助手進度說明` 是宿主另外保存的助手說明，屬改寫摘要、不是原文。locator 可以寫 `#N` 或 `#N.k`；只靠進度說明支持的候選，要在 `confidence_notes` 註明「依據為宿主摘要」。
+讀 render 的方式：
+- 預設一頁 25000 字。頁尾出現 `--offset` 提示時，接著讀下一頁，直到沒有下一頁。
+- `#N` 是訊息編號，locator 可以寫 `#N` 或 `#N.k`。
+- `#N.k 助手進度說明` 是宿主另外保存的助手說明，屬改寫摘要、不是原文。只靠進度說明支持的候選，要在 `confidence_notes` 註明「依據為宿主摘要」。
+- `#N.k 其他 session 傳來的訊息` 是另一個 session 送來的要求，不是使用者本人輸入。其中明確轉述的使用者原話可以當成使用者的話，其餘依內容判斷。
 
 ## 做法
 

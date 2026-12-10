@@ -10,6 +10,11 @@
 助手進度說明（narration）：部分宿主版本把助手在工具呼叫之間對使用者說的話，改寫成摘要後存成思考區塊
 （有文字、簽章帶 narration 標記，或條目有 staysIfReplyIsCut）。真正的思考內容不輸出；進度說明以 #N.k
 另外標出並註明是改寫摘要，既有的 #N 編號（成果 locator 依賴它）維持不變。
+
+其他 session 傳來的訊息：宿主把它存成 isMeta 的 user 訊息，內文包在 <cross-session-message> 裡。render 同樣以
+#N.k 標出並註明來源 session；list 另外計數，不算進使用者輪數。
+
+render 預設一頁 25000 字：Claude Code 的 Bash 工具只顯示約 30000 字，超過時會把輸出另存成檔案。
 """
 
 from __future__ import annotations
@@ -65,11 +70,29 @@ def _text_of(content: Any) -> str:
     return ""
 
 
+_CROSS_SESSION = re.compile(r"<cross-session-message\b([^>]*)>(.*?)(?:</cross-session-message>|\Z)", re.S)
+_ATTRIBUTE = re.compile(r'([\w-]+)="([^"]*)"')
+
+
+def _cross_session(entry: dict[str, Any]) -> tuple[str, str] | None:
+    """其他 session 傳來的訊息（見模組說明）：回傳（來源 session, 內文）；不是這類訊息時回傳 None。"""
+    if entry.get("type") != "user" or not entry.get("isMeta"):
+        return None
+    found = _CROSS_SESSION.search(_text_of((entry.get("message") or {}).get("content")))
+    if not found:
+        return None
+    attributes = dict(_ATTRIBUTE.findall(found.group(1)))
+    name, session = attributes.get("from-name"), attributes.get("from")
+    source = f"{name}（{session}）" if name and session else name or session or "來源不明"
+    return source, found.group(2).strip()
+
+
 def _summary(path: Path) -> dict[str, Any]:
     title = None
     cwd = None
     first_prompt = None
     turns = 0
+    cross_session = 0
     for entry in _entries(path):
         kind = entry.get("type")
         if kind == "custom-title" and entry.get("customTitle"):
@@ -78,7 +101,9 @@ def _summary(path: Path) -> dict[str, Any]:
             title = entry["summary"]
         elif kind in ("user", "assistant") and not entry.get("isSidechain"):
             cwd = cwd or entry.get("cwd")
-            if kind == "user" and not entry.get("isMeta") and not entry.get("isCompactSummary"):
+            if _cross_session(entry) is not None:
+                cross_session += 1
+            elif kind == "user" and not entry.get("isMeta") and not entry.get("isCompactSummary"):
                 text = _text_of(entry.get("message", {}).get("content")).strip()
                 if text and not text.startswith("<"):
                     turns += 1
@@ -92,6 +117,7 @@ def _summary(path: Path) -> dict[str, Any]:
         "first_prompt": first_prompt,
         "project_dir": cwd,
         "user_turns": turns,
+        "cross_session_messages": cross_session,
         "modified_at": _iso(stat.st_mtime),
         "size_bytes": stat.st_size,
         "fingerprint": f"{stat.st_size}-{stat.st_mtime_ns}",
@@ -194,14 +220,30 @@ def _is_narration(entry: dict[str, Any], block: dict[str, Any]) -> bool:
     return b"narration" in raw
 
 
-def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 60000) -> dict[str, Any]:
+def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 25000) -> dict[str, Any]:
     path = resolve(target, cwd)
     lines: list[str] = []
     turn = 0
     sub_turn, sub = -1, 0
     seen_narration: set[tuple[Any, str]] = set()
-    stats = {"compact_summaries": 0, "sidechain_skipped": 0, "tool_calls": 0, "narration": 0, "unrecognized": 0}
+    stats = {
+        "compact_summaries": 0,
+        "sidechain_skipped": 0,
+        "tool_calls": 0,
+        "narration": 0,
+        "cross_session": 0,
+        "unrecognized": 0,
+    }
     title = None
+
+    def sub_label() -> str:
+        """#N.k：掛在前一個 #N 之下的附加項目（進度說明、其他 session 的訊息），不影響既有編號。"""
+        nonlocal sub_turn, sub
+        if sub_turn != turn:
+            sub_turn, sub = turn, 0
+        sub += 1
+        return f"#{turn}.{sub}"
+
     for entry in _entries(path):
         kind = entry.get("type")
         if kind == "custom-title":
@@ -216,6 +258,11 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
         content = message.get("content")
         stamp = (entry.get("timestamp") or "")[:19]
         if kind == "user":
+            cross = _cross_session(entry)
+            if cross is not None:
+                stats["cross_session"] += 1
+                lines.append(f"\n{sub_label()} 其他 session 傳來的訊息（來自 {cross[0]}） {stamp}\n{cross[1]}")
+                continue
             if entry.get("isMeta"):
                 continue
             if entry.get("isCompactSummary"):
@@ -271,11 +318,8 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
                     narrations.append(note)
         # 進度說明在同一則訊息的文字與工具呼叫之前；編號掛在前一個 #N 之下，不影響既有編號。
         for note in narrations:
-            if sub_turn != turn:
-                sub_turn, sub = turn, 0
-            sub += 1
             stats["narration"] += 1
-            lines.append(f"\n#{turn}.{sub} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
+            lines.append(f"\n{sub_label()} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
         if parts:
             turn += 1
             lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
@@ -286,6 +330,11 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
         + (
             f"\n助手進度說明 {stats['narration']} 則以 #N.k 標出：那是宿主保存的改寫摘要，不是助手輸出的原文。"
             if stats["narration"]
+            else ""
+        )
+        + (
+            f"\n其他 session 傳來的訊息 {stats['cross_session']} 則以 #N.k 標出：那是另一個 session 送來的要求，不是使用者本人輸入。"
+            if stats["cross_session"]
             else ""
         )
         + (f"\n注意：包含 {stats['compact_summaries']} 段宿主壓縮摘要，壓縮前的原文無法取得。" if stats["compact_summaries"] else "")

@@ -16,7 +16,7 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 | 找相近成果 | `call POST v1/find`：`{"query": "<某筆的標題或關鍵詞>"}` |
 | 讀全文（不計次，含 use_count） | `call POST v1/get`：`{"ids": [...], "purpose": "maintenance"}` |
 | 整併成一筆 | `call POST v1/merge`：見下 |
-| 補充、修正、停用 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes", "change_reason"}` |
+| 補充、修正、停用 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes", "change_reason", "sources"?, "relations"?}`。`sources` 會加進新版的來源；`relations` 例如 `[{"type": "derived_from", "to": "<id>"}]` |
 
 指令格式：
 - 查詢用 heredoc：`{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'` … `HANDS_JSON`。
@@ -38,7 +38,11 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 1. 確認範圍：全部啟用中的成果，或使用者指定的類型、領域、主題。先看概覽，成果多時分批處理。
 2. 找候選群組：逐頁列出，對每筆用標題／關鍵詞再查一次相近成果，把可能重複、互補或矛盾的放在同一群組。
 3. 判斷：讀群組全文；需要時委派 subagent（prompt 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並附上群組全文或 get 回應的檔案路徑）。要它把結果寫到你指定的 `{{HANDS_TMP}}/` 結果檔；等完成通知後用 Read 讀檔，不要從回覆文字複製 JSON（細節見 hands-distill 步驟 2）。對每個群組決定：
-   - **整併**：描述同一事項 → 寫出合併內容（保留每筆仍有效的步驟、條件與結果，不可丟掉關鍵指令），用 merge。若其中一筆已完整涵蓋其他筆，改為：必要時先 PATCH 補充那一筆，再把其他筆 PATCH 為停用（原因寫「已由 <id> 涵蓋」）。
+   - **整併**：描述同一事項 → 寫出合併內容（保留每筆仍有效的步驟、條件與結果，不可丟掉關鍵指令），用 merge。若其中一筆已完整涵蓋其他筆，改為：
+     - 必要時先 PATCH 補充那一筆，帶上被涵蓋那筆的 `sources`，並加 `relations: [{"type": "derived_from", "to": "<被涵蓋的 id>"}]`；
+     - 再把其他筆 PATCH 為停用，原因寫「已由 <id> 涵蓋」。
+
+     兩筆各有對方沒有的有效內容時，才用 merge 寫成新的一筆。
    - **補充／修正**：PATCH，寫明依據。
    - **過時**：必須有具體依據（被較新的成果取代、使用者表示不再適用、內容所依賴的工具或流程已明確改變）才 PATCH 為停用，原因寫「過時：<依據>」。很久沒使用（use_count 低）只是檢查訊號，不能單獨作為停用理由。
    - **並存**：適用情境不同的做法保留，必要時在 applies_when 補清楚差異。

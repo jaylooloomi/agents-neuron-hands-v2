@@ -30,7 +30,8 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 1. 比的是語意與適用情境，不是字面。標題相似但情境不同 → create；措辭不同但同一做法 → update 或 skip。
 2. update 要給完整的新欄位值（只列有變更的欄位），保留既有內容中仍有效的部分，不可無依據刪掉既有步驟或條件；說明新依據寫成 `change_reason`。
 3. 已停用（disabled）的成果與候選相同時，不要自動改回啟用；建議 conflict 或交由主 Agent 詢問使用者。
-4. 不把推論當成實測，也不因候選較新就認定它正確。
+4. 既有成果改過版時，用 `{{HANDS_CLI}} call GET v1/memories/<id>/revisions` 看歷史。候選內容是使用者先前還原掉的部分，而且還原之後沒有新的依據時，建議 conflict，不要 update 加回。
+5. 不把推論當成實測，也不因候選較新就認定它正確。
 
 ## 輸出
 

@@ -96,7 +96,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--until", help="list：只列此時間（YYYY-MM-DD）之前修改的對話")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--offset", type=int, default=0, help="render：從第幾個字元開始")
-    p.add_argument("--max-chars", type=int, default=60000, help="render：最多輸出字元數")
+    p.add_argument(
+        "--max-chars", type=int, default=25000, help="render：每頁最多字元數（預設 25000；Claude Code 的 Bash 工具約只顯示 30000 字）"
+    )
     return parser
 
 

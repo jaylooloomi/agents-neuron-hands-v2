@@ -38,9 +38,9 @@
 | 發現 | 影響 | 修正 | 驗證 |
 |---|---|---|---|
 | 宿主把部分助手進度說明改寫成摘要、存成思考區塊；`sessions render` 會略過 | 沉澱，尤其是批次沉澱，會漏掉助手的實際做法與回覆（例如步驟 2 的版本回報） | render 以 `#N.k` 標出進度說明並註明是改寫摘要；既有 `#N` 不變（E43） | test_render_shows_narration_without_shifting_turn_numbers；對第一輪的真實紀錄執行新版 render：32 則標出，步驟 2 回報出現在 `#7.1`，主編號 #1–#75 連續 |
-| Bash 工具會把指令中的 `\\` 合併成 `\`（短指令實測；JSONL 記錄的仍是 `\\`） | `\\P` 會解析失敗；`\\b`、`\\t`、`\\n` 會被靜默改成控制字元 | skills 的寫入請求一律 Write 寫檔＋`--file`，含反斜線的請求也是（E44）；core 拒收 tab、換行以外的控制字元並提示改用 `--file`（E42） | test_control_characters_*；宿主驗證見第二輪 R2 |
-| subagent 的結果轉給主 Agent 時，`<`、`>` 變成 `&lt;`、`&gt;` | 照抄會把實體存進正文，或改壞既有的 `<…>` 參數 | subagent 把結果 JSON 寫到主 Agent 指定的結果檔，主 Agent 用 Read 讀檔（E45） | 第二輪 R2 |
-| Agent 工具在此宿主一律背景執行，subagent 很慢 | 主 Agent 可能提前結束，或自行輪詢檔案 | skill 寫明「等完成通知再整合、不要輪詢」；短對話由主 Agent 自己萃取（E45） | 第二輪 |
+| Bash 工具會把指令中的 `\\` 合併成 `\`（短指令實測；JSONL 記錄的仍是 `\\`） | `\\P` 會解析失敗；`\\b`、`\\t`、`\\n` 會被靜默改成控制字元 | skills 的寫入請求一律 Write 寫檔＋`--file`，含反斜線的請求也是（E44）；core 拒收 tab、換行以外的控制字元並提示改用 `--file`（E42） | test_control_characters_*；第二輪：寫入都走 Write＋`--file`，反斜線逐字保存 |
+| subagent 的結果轉給主 Agent 時，`<`、`>` 變成 `&lt;`、`&gt;` | 照抄會把實體存進正文，或改壞既有的 `<…>` 參數 | subagent 把結果 JSON 寫到主 Agent 指定的結果檔，主 Agent 用 Read 讀檔（E45） | 第二輪：保存的內容沒有誤轉的實體；subagent 回覆本身仍被轉義 |
+| Agent 工具在此宿主一律背景執行，subagent 很慢 | 主 Agent 可能提前結束，或自行輪詢檔案 | skill 寫明「等完成通知再整合、不要輪詢」；短對話由主 Agent 自己萃取（E45） | 第二輪：主 Agent 等到通知才整合，但用了固定時間的等待指令；0.2.2 改寫等待方式（E48） |
 | hands-load「已在對話中就不要重複呼叫」在剛沉澱完的情況下不明確 | 可能漏記或重複記使用次數 | 補上規則：本 session 第一次拿來做任務時，仍用 `purpose=task` 呼叫一次（E45） | — |
 
 **隔離環境升級 0.2.0 → 0.2.1**：對同一個 HANDS_HOME 重跑 bootstrap，結果如下：
@@ -51,7 +51,39 @@
 
 ## 第二輪（hands 0.2.1）
 
-進行中：驗證上述修正，並補跑 hands-batch-distill（含模擬中斷後接續）與 hands-organize。
+第二輪驗證第一輪的修正，並補跑批次沉澱與整理。四個步驟都通過，hands 沒有回任何錯誤。
+
+| 步驟 | skill | 驗收 session 的結果 | 開發 session 核對 |
+|---|---|---|---|
+| R1 版本與 render | — | 0.2.1；render 標頭寫「助手進度說明 32 則以 #N.k 標出」 | 與新版 render 對第一輪紀錄的結果相同 |
+| R2 反斜線與 HTML 實體 | hands-distill（指定委派） | 萃取 subagent 先 Read 兩份指引，用 Write 寫結果檔，回覆只寫路徑與摘要。主 Agent 用 Read 讀檔，用 Write 寫請求、再 `--file` 送出，新增偏好 `M01TC7P4BD3DB` | 正文的 `C:\tools\bin\app.exe`、`<專案根目錄>\config\app.toml` 逐字正確：反斜線 27 個，控制字元與 HTML 實體都是 0；快照「資料版本 5」 |
+| R3 批次沉澱（模擬中斷） | hands-batch-distill ×2 | 第一次：依日期與專案列出 2 個 session，建立批次 `B01TC7S25YP1Y`；開發 session 依指示標為 skipped（沒有讀內容），本 session 標為 running 後停下。第二次：從 open 批次接續、委派萃取，新增 3 筆經驗，略過 2 筆，未解衝突 1 筆，批次變成 completed | 批次項目：本 session done（attempts 2）、開發 session skipped；新增 3 筆；快照「資料版本 8」 |
+| R4 整理 | hands-organize（沒有委派） | 測試準備：用 API 新增與流程重疊的規範 `M01TC95P7TWM6`。整理結果：<br>• 流程 `M01TC5PMXRJG8` 從 r3 補充到 r4，帶上規範的來源與 derived_from 關聯<br>• 規範從 r1 到 r2 停用，原因「已由 M01TC5PMXRJG8 涵蓋」<br>• 兩筆經驗修正失效的交叉參照<br>• 其餘並存 | 關聯 `M01TC5PMXRJG8 -derived_from-> M01TC95P7TWM6`；成果 7 筆（啟用 6、停用 1），版本完整，沒有刪除；快照「資料版本 13」 |
+
+- **同步**：每次保存後都是 `synced`。bare 遠端新增快照提交 `ab632b8`、`c2c0f26`、`aecee3b`、`be616ca`、`7defa8b`。
+- **ClaudeX**：主 Agent 與 4 個 subagent 的紀錄中，`mcp__claudex__*` 呼叫數為 0。
+- **沒有涵蓋的部分**：
+  - merge API（`POST v1/merge`）：整理時一筆已完整涵蓋另一筆，依 skill 改用補充＋停用。
+  - 實際萃取多個 session：批次中另一個 session 依指示略過。多 session 批次在 CLI 實測過。
+- **未解衝突的處理正確**：批次萃取把第一輪加入後又被還原掉的「通知值班人員」再提出來。主 Agent 沒有覆蓋既有成果，列為未解衝突。
+
+## 第二輪發現與 0.2.2 的修正
+
+| 發現 | 影響 | 修正 | 驗證 |
+|---|---|---|---|
+| 其他 session 傳來的訊息存成 isMeta 的 user 訊息，render 與 list 都略過 | 由其他 session 驅動的對話，使用者要求整段缺漏 | render 以 `#N.k 其他 session 傳來的訊息（來自 …）` 標出；list 另計 `cross_session_messages`（E46） | test_render_and_list_include_cross_session_messages；第三輪 |
+| render 預設一頁 60000 字，超過 Bash 工具約 30000 字的顯示上限 | 宿主把輸出另存成檔案，subagent 要多次 Read，也容易漏讀 | 預設一頁改為 25000 字（E47） | test_render_default_page_fits_the_bash_tool_output_limit |
+| skill 要求「結果回來前不要結束這一輪」，驗收 session 因此用 `timeout … tail -f` 等待 | 通知要等等待指令結束才送達 | 改成先做不依賴結果的工作，沒有其他工作就結束這一輪等通知；不用 sleep、timeout 或輪詢（E48） | 第三輪 |
+| `GET v1/batches` 清單沒有 `next`，skill 卻說從清單接續 | 接續時要自己再查 | skill 改讀 `GET v1/batches/<id>` 的 `next`（E48） | 第二輪實際就是這樣接續成功 |
+| 批次重新萃取把使用者還原掉的內容再提出來 | 可能違背使用者的還原決定 | distill 與 compare 比對前先看 revisions；被還原掉的內容沒有新依據就列為未解衝突（E48） | 第二輪主 Agent 已正確列為未解衝突 |
+| organize 的 PATCH 欄位沒有列出 `sources`、`relations` | 補充＋停用時，被停用那筆的來源與關聯可能遺失 | skill 補上欄位與做法（E48） | 第二輪驗收 session 自行帶上，結果正確 |
+| batch-distill 的範例日期寫死成 2026-12-09 | 照抄會選錯範圍 | 改成 `<YYYY-MM-DD>`，「今天」用 `date +%F` 取得（E48） | — |
+| subagent 回覆轉送時 `<`、`>` 仍被轉義；萃取很慢（R2 約 223 秒、R3 約 874 秒） | 宿主行為 | 0.2.1 的結果檔已避開轉義；短對話由主 Agent 自己萃取（R16） | — |
+| hands-load 寫 `GET v1/overview`，hands-organize 寫 `POST v1/overview` | 兩種寫法 API 都支援 | 不需修改 | — |
+
+## 第三輪（hands 0.2.2）
+
+進行中：確認 render 收錄其他 session 的訊息，並讓 hands-organize 實際用 merge 整併兩筆互補的成果。
 
 ## 與 ClaudeX 的觸發重疊（R2）
 
@@ -59,4 +91,5 @@
   - 「幫我沉澱這段對話」符合 claudex-memory 的觸發詞，ClaudeX MCP 指示也要求在沉澱時提出全域條目；
   - 查詢與還原的說法也接近 ClaudeX 的觸發詞。
 - 本次驗收一律明確呼叫 hands-* skills，ClaudeX 寫入工具也在專案設定中 deny，所以沒有實際衝突。
+- 第二輪的說法（沉澱習慣、批次沉澱 session、整理並合併重複的經驗）也符合 claudex-memory 的觸發詞，同樣都由 hands-* 處理。
 - 使用者決定維持已確認的 S02 範例文字，另外提示可以說「用 hands …」或 `/hands-distill`。
