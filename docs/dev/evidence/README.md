@@ -15,6 +15,7 @@
 | 檔案 | 內容 |
 |---|---|
 | [2026-12-10-isolated-e2e.md](2026-12-10-isolated-e2e.md) | 真實 bootstrap 在隔離環境的六個情境：全新安裝、重跑、異常停止、0.1.0→0.2.0 升級（schema 遷移、skills 保留）、後續能力（歷史／還原／整併／批次）、新環境從快照還原 |
+| [2026-12-10-real-install.md](2026-12-10-real-install.md) | 正式環境安裝：PR 合併後照 INSTALL.md 從 GitHub 安裝，核對私有資料遠端、設定、skills，並確認沒有建立排程或開機自啟 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 

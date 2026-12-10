@@ -6,7 +6,7 @@
 - 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E54）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
-- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。
+- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 123 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54）。
 - 工具版本：0.2.4（schema 2，API v1）。
 - 最後更新：2026-12-10。
@@ -25,7 +25,7 @@
 
 | ID | 已確認要求（摘要） | 階段 | 模組 | 證據 | 狀態 |
 |---|---|---|---|---|---|
-| S01 | 一句話安裝；兩專案分開；已有資料保留、無則 clone、未初始化才建庫；CLI 按需啟動、已運行沿用；四項驗收；重跑保留 | 第一階段 | scripts/bootstrap.py、cli/install.py、cli/service.py、INSTALL.md | test_install.py。隔離環境真實 bootstrap 六個情境：全新 8.9 秒、重跑全沿用、異常停止自動重啟、0.1.0→0.2.0 升級、從快照還原 8.5 秒（[evidence](docs/dev/evidence/2026-12-10-isolated-e2e.md)） | ✅（正式環境安裝：使用者決定宿主驗收通過後進行） |
+| S01 | 一句話安裝；兩專案分開；已有資料保留、無則 clone、未初始化才建庫；CLI 按需啟動、已運行沿用；四項驗收；重跑保留 | 第一階段 | scripts/bootstrap.py、cli/install.py、cli/service.py、INSTALL.md | test_install.py。隔離環境真實 bootstrap 六個情境：全新 8.9 秒、重跑全沿用、異常停止自動重啟、0.1.0→0.2.0 升級、從快照還原 8.5 秒（[evidence](docs/dev/evidence/2026-12-10-isolated-e2e.md)） | ✅（正式環境已安裝，見 [real-install](docs/dev/evidence/2026-12-10-real-install.md)） |
 | S02 | 安裝回報與 README 提供兩段範例 prompt，只列已支援操作 | 第一階段 | install.py `EXAMPLE_PROMPTS`、README.md | test_fresh_install_*；每次實際安裝回報都有輸出 | ✅ |
 | S03 | 舊 session 觸發沉澱；主 Agent 委派 subagent；Python 查詢與保存；缺漏回報；不生成 skill | 第一階段 | skills distill、extract、classify、compare；core；cli sessions | API 與 CLI 已實測。宿主驗收通過：委派 subagent 萃取與比對、結果檔交接、新增、去重、補充升版，含反斜線與 `<…>` 的內容逐字保存；第四輪確認新的等待方式：派出 subagent 後結束這一輪，由完成通知喚醒接續（[evidence](docs/dev/evidence/2026-12-10-host-acceptance.md)） | ✅ |
 | S04 | 工作完成、對話結束、壓縮前自動觸發 | 後續 | — | 起步維持手動，不接 hooks | — |
@@ -39,7 +39,7 @@
 
 | # | 條件 | 證據 | 狀態 |
 |---|---|---|---|
-| 1 | 乾淨環境安裝、按需啟動、重跑保留、範例；README 可重現 | test_install.py；隔離環境 bootstrap 六情境；README、INSTALL、operations | ✅ |
+| 1 | 乾淨環境安裝、按需啟動、重跑保留、範例；README 可重現 | test_install.py；隔離環境 bootstrap 六情境；README、INSTALL、operations；正式環境照 INSTALL.md 安裝通過（[real-install](docs/dev/evidence/2026-12-10-real-install.md)） | ✅ |
 | 2 | 真實 Claude Code 宿主驗證 skill 路徑與手動沉澱 | 新的桌面 session 驗收。第一輪（0.2.0）通過：skill 載入、委派 subagent 萃取與比對、新增、去重、補充升版、task 載入計次、查無、查來源與還原、同步到 bare 遠端。第二輪（0.2.1）通過：第一輪三個宿主問題的修正、批次沉澱與接續、整理。第三輪（0.2.2）通過：跨 session 訊息收錄、merge 整併。第四輪（0.2.3）通過：頁長與壓縮摘要標示的修正、委派 subagent 時新的等待方式。第四輪的小發現已在 0.2.4 修正，只改顯示與 skills 的讀法說明，以單元測試與真實紀錄驗證（E53、E54）（[evidence](docs/dev/evidence/2026-12-10-host-acceptance.md)） | ✅ |
 | 3 | 搜尋摘要、讀全文、來源與版次；避免重複；修訂保留舊版與原因；不同情境不覆蓋；同一交易 | test_core_write.py、test_core_read.py、test_followups.py | ✅ |
 | 4 | 繁中與英文錯誤訊息搜尋；關鍵字非唯一入口；更新後無過時快取；計次正確不灌高 | test_search.py、test_cache.py、test_core_read.py | ✅ |
@@ -54,8 +54,8 @@
 |---|---|---|
 | 真實宿主驗收 | 開新的桌面 session 驗收，不登入 CLI | 四輪通過；驗收用的 git-excluded 測試 skills 與 ClaudeX 寫入工具 deny 設定已在驗收後刪除 |
 | 推送工具程式碼 | 以規劃交接 commit 5c068b0 建立 main，推送 main 與 `feature/hands-v2`，開 PR | 工具倉庫是公開倉庫；推送前已檢查檔案內容與 commit 訊息，沒有 token 或私人 email |
-| 合併 PR | 宿主驗收通過、證據寫好後，由開發 Agent 合併 | 合併後 GitHub 預設分支才有程式，一句話安裝才能用 |
-| 正式環境安裝 | 宿主驗收通過後再裝 | 照 INSTALL.md 從 GitHub 安裝，所以排在 PR 合併之後。寫入位置：clone 資料專案到 D:/git、skills 到 ~/.claude/skills、首次推送初始快照到私有的 hands-memory-v2 遠端 |
+| 合併 PR | 宿主驗收通過、證據寫好後，由開發 Agent 合併 | 已合併（`bfa8d20`）；GitHub 預設分支有程式後，一句話安裝才能用 |
+| 正式環境安裝 | 宿主驗收通過後再裝 | 已在 PR 合併後照 INSTALL.md 安裝：工具專案與資料專案在 D:/git、skills 在 ~/.claude/skills，初始快照已推送到私有的 hands-memory-v2 遠端（[real-install](docs/dev/evidence/2026-12-10-real-install.md)） |
 | 與 ClaudeX 的觸發重疊（R2） | 維持已確認的 S02 範例文字 | 保留「用 hands …」或 `/hands-distill` 的提示（安裝回報、README、operations）；宿主驗收時觀察實際觸發 |
 | S07 排程 | 宿主驗收通過後再決定 | 屆時決定排程工具、時間、範圍、預算與失敗通知；範本見 operations.md。在那之前不建立任何排程 |
 
@@ -67,6 +67,5 @@
 
 ## 下一步
 
-1. 宿主驗收已通過（四輪，見 [host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；git-excluded 的測試 skills（`.claude/`、`hostcheck/`）已刪除。
-2. 合併 PR，照 INSTALL.md 做正式環境安裝，核對安裝回報與首次同步。
-3. 請使用者決定 S07 排程細節：排程工具、時間、範圍、預算與失敗通知（範本見 [operations](docs/operations.md)）。
+1. 已完成：宿主驗收四輪通過（[host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；PR #1 已合併；正式環境已安裝並完成首次同步（[real-install](docs/dev/evidence/2026-12-10-real-install.md)）。
+2. 請使用者決定 S07 排程細節：排程工具、時間、範圍、預算與失敗通知（範本見 [operations](docs/operations.md)）。決定前不建立任何排程。
