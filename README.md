@@ -73,7 +73,7 @@ agents-neuron-hands-memory-v2/snapshots/{hands.sqlite, manifest.json}
 | `hands status [--json]` | 工作庫、服務與同步狀態 |
 | `hands service ensure／status／stop` | 服務管理（平常不需要手動啟動） |
 | `hands sync` | 立即安排快照同步並等待結果 |
-| `hands call POST v1/find --stdin` | 呼叫本機 API（skills 使用；heredoc 送 UTF-8 JSON） |
+| `hands call POST v1/find --stdin`／`--file <檔案>` | 呼叫本機 API（skills 使用：查詢用 heredoc 送 UTF-8 JSON；寫入與含反斜線的請求先寫成 UTF-8 檔案再用 `--file`） |
 | `hands sessions current／list／render` | 讀取 Claude Code 對話紀錄（來源識別、批次沉澱） |
 | `hands install` | 安裝／重跑更新（通常由 bootstrap 呼叫） |
 

@@ -17,7 +17,9 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 | 查看批次（接續用） | `{{HANDS_CLI}} call GET v1/batches`、`{{HANDS_CLI}} call GET v1/batches/<批次 id>` |
 | 更新單一 session 進度 | `call PATCH v1/batches/<批次 id>/items`：`{"agent_tool", "session_id", "status": "running|done|failed|skipped", "result": {...}, "error": "..."}` |
 
-有中文的請求內容用 heredoc：`{{HANDS_CLI}} call POST v1/batches --stdin <<'HANDS_JSON'` … `HANDS_JSON`。
+請求內容的送法同 hands-distill 的「呼叫 hands」：
+- 查詢與進度更新可以用 heredoc：`{{HANDS_CLI}} call PATCH v1/batches/<批次 id>/items --stdin <<'HANDS_JSON'` … `HANDS_JSON`。
+- 成果的新增與更新，以及任何含反斜線 `\` 的請求，先用 Write 工具寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再用 `--file` 送出（宿主的 Bash 工具可能把 `\\` 合併成 `\`）。
 
 ## 步驟
 
@@ -27,6 +29,8 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 4. **逐一處理**（依批次的 `next` 欄位）：
    1. PATCH 該 session 為 `running`。
    2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N> --max-chars 60000` 逐頁讀完該 session（依 next_offset 繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
+      - 指定結果檔 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>.json`，要它用 Write 工具寫入，回覆只寫路徑與一句摘要。
+      - subagent 可能在背景執行：等完成通知再繼續，不要輪詢檔案；收到後用 Read 讀結果檔，不要從回覆文字複製 JSON（細節見 hands-distill 步驟 2）。
    3. 依 hands-distill 的步驟 3–6 分類、比對（查既有成果，包括本批前面剛保存的）、保存、讀回；來源一律是該 session。
    4. 成功：PATCH `done`，`result` 帶 `{"created": [...], "updated": [...], "skipped": <數>, "conflicts": <數>, "coverage": "..."}`。沒有值得保存的內容也算 done（`result` 註明）。
    5. 失敗：PATCH `failed` 並寫 `error`，繼續下一個 session；不要因單一失敗中止整批。

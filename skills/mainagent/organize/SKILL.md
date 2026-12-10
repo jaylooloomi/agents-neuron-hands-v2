@@ -7,7 +7,7 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 
 輸入是已保存的成果，不重新讀取對話（那是批次沉澱）。語意判斷由你與 subagent 做，資料變更一律透過 hands API；不刪除任何資料，被取代或過時的成果以「停用＋修改原因」表達。欄位寫法見 `{{SKILLS_DIR}}/hands-distill/content-guide.md`。
 
-## 呼叫 hands（Bash 工具，heredoc 送 UTF-8 JSON）
+## 呼叫 hands（Bash 工具）
 
 | 用途 | 指令與內容 |
 |---|---|
@@ -18,7 +18,9 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 | 整併成一筆 | `call POST v1/merge`：見下 |
 | 補充、修正、停用 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes", "change_reason"}` |
 
-指令格式：`{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'` … `HANDS_JSON`。
+指令格式：
+- 查詢用 heredoc：`{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'` … `HANDS_JSON`。
+- 整併、補充、修正、停用等寫入請求，以及任何含反斜線 `\` 的請求，先用 Write 工具寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再用 `--file` 送出，例如 `{{HANDS_CLI}} call POST v1/merge --file "{{HANDS_TMP}}/<request_id>.json"`。原因：宿主的 Bash 工具可能把 `\\` 合併成 `\`。
 
 整併請求（同一交易內新增合併成果、自動建立 derived_from 關聯並沿用原成果的來源、停用被取代的原成果）：
 
@@ -35,7 +37,7 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 
 1. 確認範圍：全部啟用中的成果，或使用者指定的類型、領域、主題。先看概覽，成果多時分批處理。
 2. 找候選群組：逐頁列出，對每筆用標題／關鍵詞再查一次相近成果，把可能重複、互補或矛盾的放在同一群組。
-3. 判斷：讀群組全文；需要時委派 subagent（prompt 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並附上群組全文）。對每個群組決定：
+3. 判斷：讀群組全文；需要時委派 subagent（prompt 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並附上群組全文或 get 回應的檔案路徑）。要它把結果寫到你指定的 `{{HANDS_TMP}}/` 結果檔；等完成通知後用 Read 讀檔，不要從回覆文字複製 JSON（細節見 hands-distill 步驟 2）。對每個群組決定：
    - **整併**：描述同一事項 → 寫出合併內容（保留每筆仍有效的步驟、條件與結果，不可丟掉關鍵指令），用 merge。若其中一筆已完整涵蓋其他筆，改為：必要時先 PATCH 補充那一筆，再把其他筆 PATCH 為停用（原因寫「已由 <id> 涵蓋」）。
    - **補充／修正**：PATCH，寫明依據。
    - **過時**：必須有具體依據（被較新的成果取代、使用者表示不再適用、內容所依賴的工具或流程已明確改變）才 PATCH 為停用，原因寫「過時：<依據>」。很久沒使用（use_count 低）只是檢查訊號，不能單獨作為停用理由。

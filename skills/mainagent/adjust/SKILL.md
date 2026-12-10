@@ -7,7 +7,9 @@ description: hands 調整（主 Agent）：依使用者要求查 hands 成果的
 
 一次處理一筆成果（整批還原尚未提供）。所有修改都透過 hands API，保留完整版本與修改原因；不刪除任何資料、不直接改資料庫。欄位寫法見 `{{SKILLS_DIR}}/hands-distill/content-guide.md`。
 
-## 呼叫 hands（Bash 工具，heredoc 送 UTF-8 JSON）
+## 呼叫 hands（Bash 工具）
+
+查詢用 heredoc 送 UTF-8 JSON：
 
 ```bash
 {{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'
@@ -15,12 +17,14 @@ description: hands 調整（主 Agent）：依使用者要求查 hands 成果的
 HANDS_JSON
 ```
 
+修正、停用、還原等寫入請求，以及任何含反斜線 `\` 的請求，先用 Write 工具寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再用 `--file` 送出，例如 `{{HANDS_CLI}} call PATCH v1/memories/<id> --file "{{HANDS_TMP}}/<request_id>.json"`。原因：宿主的 Bash 工具可能把 `\\` 合併成 `\`。
+
 | 用途 | 指令與內容 |
 |---|---|
 | 找成果（含已停用） | `call POST v1/find`：`{"query": "...", "include_disabled": true}` |
 | 讀目前內容與來源（不計次） | `call POST v1/get`：`{"ids": ["<id>"], "purpose": "maintenance"}` |
 | 版本歷史 | `{{HANDS_CLI}} call GET v1/memories/<id>/revisions` |
-| 某一版完整內容 | `{{HANDS_CLI}} call GET v1/memories/<id>/revisions/<版次>` |
+| 某一版完整內容 | `{{HANDS_CLI}} call GET v1/memories/<id>/revisions/<版次>`（欄位放在回應的 `content` 物件裡，跟 get 的 `items` 結構不同） |
 | 修正／停用／啟用／標記驗證 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...]}` |
 | 單筆還原 | `call POST v1/memories/<id>/restore`：`{"request_id", "expected_revision", "revision": <要還原的版次>, "change_reason"}` |
 | 讀來源對話原文 | `{{HANDS_CLI}} sessions render <session_id> --offset 0` |

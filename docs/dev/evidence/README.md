@@ -8,13 +8,16 @@
 
 全程沒有使用正式資料遠端、真實私人對話或使用者的 `~/.claude/skills`。
 
+例外：宿主驗收在使用者的 Claude 桌面 app 進行，CLAUDE_CONFIG_DIR 無法隔離。改用專案層 skills 指向隔離的 HANDS_HOME，並用專案設定擋住 ClaudeX 的寫入工具（見 host-acceptance）。
+
 指令透過 Git Bash 執行，這是 Windows 上 Claude Code Bash 工具使用的 shell。
 
 | 檔案 | 內容 |
 |---|---|
 | [2026-12-10-isolated-e2e.md](2026-12-10-isolated-e2e.md) | 真實 bootstrap 在隔離環境的六個情境：全新安裝、重跑、異常停止、0.1.0→0.2.0 升級（schema 遷移、skills 保留）、後續能力（歷史／還原／整併／批次）、新環境從快照還原 |
-| [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與尚未完成的宿主驗收 |
+| [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
+| [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；第一輪發現的宿主問題與 0.2.1 修正；第二輪 batch-distill、organize |
 
-自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 112 項全數通過（含程式審查回歸測試 8 項，見 E37–E41）。
+自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 116 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 4 項，見 E42–E43）。
 
-宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-observations 的「未驗證」段落。
+宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-acceptance，其中也寫明這次驗收方式本身的界線。

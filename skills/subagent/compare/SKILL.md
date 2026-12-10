@@ -11,7 +11,8 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 
 - 候選成果（萃取結果）。
 - 既有成果的全文：id、current_revision、title、summary、keywords、kind、content_md、applies_when、basis、verification_status、status、sources。
-  - 主 Agent 沒有提供時，你可以自己查：`{{HANDS_CLI}} call POST v1/find --stdin`（heredoc 送 `{"query": "..."}`），再用 `call POST v1/get` 送 `{"ids": [...], "purpose": "maintenance"}` 讀全文（維護讀取不計次）。
+  - 主 Agent 沒有提供時，你可以自己查：`{{HANDS_CLI}} call POST v1/find --stdin`（heredoc 送 `{"query": "..."}`），再用 `call POST v1/get` 送 `{"ids": [...], "purpose": "maintenance"}` 讀全文（維護讀取不計次）。查詢詞含反斜線 `\` 時，改用 Write 工具把 JSON 寫成檔案再用 `--file`，因為宿主的 Bash 工具可能把 `\\` 合併成 `\`。
+- 結果檔路徑（若主 Agent 有指定）。
 
 ## 判斷
 
@@ -32,6 +33,8 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 4. 不把推論當成實測，也不因候選較新就認定它正確。
 
 ## 輸出
+
+主 Agent 指定了結果檔時，用 Write 工具把下面的 JSON（不含程式碼區塊標記）以 UTF-8 寫進該檔，回覆只寫檔案路徑與一句摘要。宿主轉送回覆時可能把 `<`、`>` 改成 HTML 實體，照抄會改壞既有內容。沒有指定時才把 JSON 放在回覆中。
 
 ```json
 {

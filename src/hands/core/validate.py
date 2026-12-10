@@ -35,6 +35,22 @@ LIMITS = {
     "query": 1000,
 }
 
+# 文字欄位只允許 tab、換行兩種控制字元（\r 先由 normalize_newlines 轉成 \n）。其他控制字元在正常文字中
+# 幾乎不會出現，最常見的來源是宿主 Bash 工具把指令裡的 \\ 合併成 \，讓 JSON 的 \\b、\\f 變成退格、換頁。
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_CONTROL_HINT = (
+    "；常見原因是指令中的反斜線被宿主合併（例如 \\\\b 變成退格）。"
+    "請用 Write 工具把請求寫成 UTF-8 檔案，再以 --file 重送"
+)
+
+
+def control_char_message(value: str) -> str | None:
+    found = _CONTROL.search(value)
+    if not found:
+        return None
+    return f"含控制字元 U+{ord(found.group()):04X}" + _CONTROL_HINT
+
+
 _REQUEST_ID = re.compile(r"^[A-Za-z0-9._:\-]{8,200}$")
 _AGENT_TOOL = re.compile(r"^[a-z0-9][a-z0-9._\-]*$")
 _MEMORY_ID = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
@@ -104,6 +120,9 @@ def _text(
     limit = LIMITS.get(name)
     if limit and len(value) > limit:
         c.add(label, f"長度 {len(value)} 超過上限 {limit} 字元")
+    problem = control_char_message(value)
+    if problem:
+        c.add(label, problem)
     return value
 
 
@@ -139,6 +158,10 @@ def _keywords(c: Collector, data: dict, *, required: bool) -> list[str] | None:
             continue
         if len(word) > LIMITS["keyword"]:
             c.add(f"keywords[{index}]", f"長度超過上限 {LIMITS['keyword']} 字元")
+            continue
+        problem = control_char_message(word)
+        if problem:
+            c.add(f"keywords[{index}]", problem)
             continue
         key = fold(word)
         if key in seen:

@@ -15,13 +15,23 @@ description: hands 沉澱（主 Agent）：把目前這段對話中的工作經�
 
 ## 呼叫 hands（Bash 工具）
 
-hands 指令會在需要時自動啟動本機服務。請求內容一律用 heredoc 以 UTF-8 從標準輸入送出（不要把中文放在命令列參數）：
+hands 指令會在需要時自動啟動本機服務。不要把中文放在命令列參數，請求內容依類型送出：
 
-```bash
-{{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'
-{"query": "要查的詞", "limit": 10}
-HANDS_JSON
-```
+- **查詢**（find、get、sync）：用 heredoc 以 UTF-8 從標準輸入送出。
+
+  ```bash
+  {{HANDS_CLI}} call POST v1/find --stdin <<'HANDS_JSON'
+  {"query": "要查的詞", "limit": 10}
+  HANDS_JSON
+  ```
+
+- **寫入**（新增、更新），以及任何含反斜線 `\` 的請求（Windows 路徑、正規表示式、跳脫字元）：先用 Write 工具把 JSON 寫成 UTF-8 檔案，放在 `{{HANDS_TMP}}/`（檔名例如 `<request_id>.json`），再用 `--file` 送出。
+
+  ```bash
+  {{HANDS_CLI}} call POST v1/memories --file "{{HANDS_TMP}}/<request_id>.json"
+  ```
+
+  原因：宿主的 Bash 工具可能把指令裡的 `\\` 合併成 `\`。結果可能是 JSON 解析失敗，也可能被靜默改成 tab、換行等字元。hands 收到退格之類的控制字元會回 `invalid_input`，這時改用檔案重送。
 
 | 用途 | 指令 |
 |---|---|
@@ -32,7 +42,7 @@ HANDS_JSON
 | 更新 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...], "relations": [...]}` |
 | 同步狀態 | `{{HANDS_CLI}} call GET v1/sync --param wait=20` |
 
-若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST v1/find --file <檔案>`（路徑同上方指令）。
+若環境沒有 Bash、只有 PowerShell：所有請求都用 Write 工具寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST v1/find --file <檔案>`（路徑同上方指令）。
 
 ## 步驟
 
@@ -43,20 +53,24 @@ HANDS_JSON
 
 ### 2. 萃取（委派 subagent）
 
-- 依工作量決定是否委派、分幾段。對話短可自己依 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 的規則萃取；對話長時分段，每段委派一個 subagent（Task／Agent 工具，general-purpose）。
+- 依工作量決定是否委派、分幾段。對話短（幾十則訊息以內）就自己依 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 的規則萃取，通常比委派快；subagent 處理一段短對話也可能要好幾分鐘。對話長時分段，每段委派一個 subagent（Task／Agent 工具，general-purpose）。
 - subagent 看不到你的對話內容。委派 prompt 要包含：
   - 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示。」
   - 這一段的對話原文（或 `sessions render` 的指令與 offset 範圍）、session 資訊、使用者指定的主題（若有）。
+  - 結果檔：指定 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>-<段號>.json`，要它用 Write 工具把結果 JSON 寫進這個檔，回覆只寫檔案路徑與一句摘要。
+- subagent 可能在背景執行。委派後要等它的完成通知再繼續：不要輪詢檔案，也不要在結果回來前結束這一輪。
+- 收到通知後，用 Read 讀結果檔，不要從 subagent 的回覆文字複製 JSON，因為宿主可能把 `<`、`>`、`&` 轉成 `&lt;`、`&gt;`、`&amp;`。只能用回覆文字時，先把這些實體還原（原對話本來就寫成實體的除外）。
+- 用 `sessions render` 讀紀錄時，`#N.k 助手進度說明` 是宿主保存的改寫摘要，不是原文；只靠它支持的內容要註明。
 - 收回各段候選後，由你整體核對：前後糾正、否定、範圍縮小與例外；同一事項跨段重述只算一筆；一次性要求不永久化。
 
 ### 3. 分類
 
-- 依 `{{SKILLS_DIR}}/hands-classify/SKILL.md` 的規則判斷 kind、domain、applies_when；候選多或界線模糊時委派 subagent（同樣先讀該檔）。
+- 依 `{{SKILLS_DIR}}/hands-classify/SKILL.md` 的規則判斷 kind、domain、applies_when；候選多或界線模糊時委派 subagent（同樣先讀該檔；結果檔、等通知與讀檔的做法同步驟 2）。
 
 ### 4. 比對既有成果
 
 - 對每個候選用 find 查（標題詞、工具名、錯誤訊息；換詞再查），把可能相關的成果用 get（purpose=maintenance）讀全文與目前版次。
-- 需要時委派 subagent 依 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 比對，提供候選與既有成果全文。
+- 需要時委派 subagent 依 `{{SKILLS_DIR}}/hands-compare/SKILL.md` 比對，提供候選與既有成果全文（可以給 get 回應的檔案路徑，不必貼全文）；結果檔、等通知與讀檔的做法同步驟 2。
 - 你核對建議並決定：
   - 新增：沒有涵蓋的新內容；不同情境的做法可以並存。
   - 更新：補充或修正既有成果，沿用 ID，帶 `expected_revision`（目前版次）、`change_reason` 與本次來源。
@@ -65,7 +79,7 @@ HANDS_JSON
 
 ### 5. 保存
 
-- 每筆新增／更新一個請求，`request_id` 依 content-guide.md 規則產生；同一請求重送沿用同一 ID 與內容。
+- 每筆新增／更新一個請求，`request_id` 依 content-guide.md 規則產生；同一請求重送沿用同一 ID 與內容。請求用 Write 寫檔、`--file` 送出（見「呼叫 hands」）。
 - 新增請求要帶 `sources`：`[{"agent_tool": "claude-code", "session_id": "<步驟 1 取得>", "session_title": "<標題>", "locator": "<支持此成果的位置>"}]`。
 - 依回應處理：
 

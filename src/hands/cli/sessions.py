@@ -6,10 +6,16 @@
 - render：把紀錄轉成可讀文字並分頁，供 subagent 萃取；標明壓縮摘要與略過的內容，不假稱讀到完整原文。
 
 只讀取，不修改宿主檔案。紀錄格式屬於宿主內部格式，無法辨識的項目會略過並計數。
+
+助手進度說明（narration）：部分宿主版本把助手在工具呼叫之間對使用者說的話，改寫成摘要後存成思考區塊
+（有文字、簽章帶 narration 標記，或條目有 staysIfReplyIsCut）。真正的思考內容不輸出；進度說明以 #N.k
+另外標出並註明是改寫摘要，既有的 #N 編號（成果 locator 依賴它）維持不變。
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import json
 import os
 import re
@@ -171,11 +177,30 @@ def _clip(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[:limit] + f"…（略 {len(text) - limit} 字）"
 
 
+def _is_narration(entry: dict[str, Any], block: dict[str, Any]) -> bool:
+    """思考區塊是否其實是宿主保存的助手進度說明（見模組說明）。真正的思考內容一律回傳 False。"""
+    text = block.get("thinking")
+    if not isinstance(text, str) or not text.strip():
+        return False
+    if entry.get("staysIfReplyIsCut") is True:
+        return True
+    signature = block.get("signature")
+    if not isinstance(signature, str) or not signature:
+        return False
+    try:
+        raw = base64.b64decode(signature + "=" * (-len(signature) % 4))
+    except (binascii.Error, ValueError):
+        return False
+    return b"narration" in raw
+
+
 def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 60000) -> dict[str, Any]:
     path = resolve(target, cwd)
     lines: list[str] = []
     turn = 0
-    stats = {"compact_summaries": 0, "sidechain_skipped": 0, "tool_calls": 0, "unrecognized": 0}
+    sub_turn, sub = -1, 0
+    seen_narration: set[tuple[Any, str]] = set()
+    stats = {"compact_summaries": 0, "sidechain_skipped": 0, "tool_calls": 0, "narration": 0, "unrecognized": 0}
     title = None
     for entry in _entries(path):
         kind = entry.get("type")
@@ -227,6 +252,7 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
             stats["unrecognized"] += 1
             continue
         parts = []
+        narrations = []
         for block in content:
             if not isinstance(block, dict):
                 continue
@@ -237,6 +263,19 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
                 tool_input = block.get("input") or {}
                 brief = tool_input.get("description") or tool_input.get("command") or tool_input.get("file_path") or json.dumps(tool_input, ensure_ascii=False)
                 parts.append(f"[工具 {block.get('name')}] {_clip(str(brief), TOOL_INPUT_LIMIT)}")
+            elif block.get("type") == "thinking" and _is_narration(entry, block):
+                note = block["thinking"].strip()
+                key = (message.get("id"), note)
+                if key not in seen_narration:
+                    seen_narration.add(key)
+                    narrations.append(note)
+        # 進度說明在同一則訊息的文字與工具呼叫之前；編號掛在前一個 #N 之下，不影響既有編號。
+        for note in narrations:
+            if sub_turn != turn:
+                sub_turn, sub = turn, 0
+            sub += 1
+            stats["narration"] += 1
+            lines.append(f"\n#{turn}.{sub} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
         if parts:
             turn += 1
             lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
@@ -244,6 +283,11 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
         f"# 對話紀錄：{title or path.stem}\n"
         f"agent_tool={AGENT_TOOL} session_id={path.stem}\n"
         f"已略過：思考內容、subagent 內部訊息 {stats['sidechain_skipped']} 則；工具結果每則最多 {TOOL_RESULT_LIMIT} 字。"
+        + (
+            f"\n助手進度說明 {stats['narration']} 則以 #N.k 標出：那是宿主保存的改寫摘要，不是助手輸出的原文。"
+            if stats["narration"]
+            else ""
+        )
         + (f"\n注意：包含 {stats['compact_summaries']} 段宿主壓縮摘要，壓縮前的原文無法取得。" if stats["compact_summaries"] else "")
     )
     text = header + "\n" + "\n".join(lines)

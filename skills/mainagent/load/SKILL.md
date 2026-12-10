@@ -23,14 +23,16 @@ HANDS_JSON
 | 查找摘要 | `call POST v1/find`：`{"query", "kind", "domain", "limit", "offset"}`，皆選填；沒有 query 時依更新時間瀏覽 |
 | 展開全文（任務用途，會計次） | `call POST v1/get`：`{"ids": [...], "purpose": "task", "request_id": "<見下>"}` |
 
-若環境沒有 Bash、只有 PowerShell：用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，改用 `--file <檔案>`。
+查詢詞含反斜線 `\`（例如 Windows 路徑或錯誤訊息原文）時，不要用 heredoc：宿主的 Bash 工具可能把 `\\` 合併成 `\`。改用 Write 工具把 JSON 寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再用 `--file <檔案>`。環境沒有 Bash、只有 PowerShell 時也用這個做法。
 
 ## 步驟
 
 1. 確認任務線索：任務名稱是初始查詢線索，不是完整需求，也不決定適用範圍。名稱太模糊時，用一句任務描述補充（可請使用者說明），不要硬找。
 2. 查找：先用任務名稱查；再依需要換詞（同義詞、工具或指令名、錯誤訊息原文、英文）、加 kind／domain 篩選或先看概覽。關鍵字不是唯一入口，標題、摘要、正文都會被搜尋。沒有命中（`no_match: true`）是正常結果。
 3. 挑選：讀摘要與 `applies_when`，只挑真正適用於目前任務的成果；條件不符或只是部分相關的，說明原因後不展開。
-4. 展開全文：把選中的 id 一次送給 get，`purpose: "task"`，`request_id` 例如 `load-<session_id 前 8 碼>-<時間>`。同一次載入若因逾時重送，沿用同一 request_id（不會重複計次）；之後真的要再載入，才用新的 request_id。已在對話中讀過的內容直接引用，不要重複呼叫。
+4. 展開全文：把選中的 id 一次送給 get，`purpose: "task"`，`request_id` 例如 `load-<session_id 前 8 碼>-<時間>`。同一次載入若因逾時重送，沿用同一 request_id（不會重複計次）；之後真的要再載入，才用新的 request_id。
+   - 本 session 已用 `purpose: "task"` 載入過的成果，直接引用對話中的內容，不要重複呼叫。
+   - 正文雖然已在對話中（例如剛沉澱完，或只做過 maintenance 讀取），但這是第一次拿來做任務時，仍用 `purpose: "task"` 呼叫一次 get，讓使用次數正確。
 5. 回報（繁體中文）：
    - 每筆成果：標題、id、版次；適用的做法重點（保留關鍵指令與參數）；適用條件與限制；依據（`basis`）與驗證狀態（未驗證要說明）；來源（agent_tool、session_id、session_title）。
    - 成果之間有矛盾或已停用的項目要指出（停用的不會出現在任務載入結果的 items，會列在 `unavailable`）。

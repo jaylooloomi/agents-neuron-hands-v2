@@ -132,6 +132,7 @@ hands-batch-distill 與 hands-organize 都有「無人值守時」規則：只�
 |---|---|
 | `hands call` 回報 `API 路徑無效` | 在 Git Bash 下請寫 `v1/find`，不要加開頭斜線（Git Bash 會把 `/v1/...` 改寫成 Windows 路徑；新版 CLI 也會自動還原） |
 | 請求中的中文變成亂碼或 `invalid_input` | 不要把中文放在命令列參數；用 heredoc＋`--stdin`，或寫成 UTF-8 檔案用 `--file` |
+| `invalid_input` 的訊息提到控制字元（例如 U+0008） | 指令中的反斜線被宿主的 Bash 工具合併了（`\\b` 變成退格）：用 Write 工具把請求寫成 UTF-8 檔案，改用 `--file` 重送 |
 | `version_conflict` | 成果已被其他操作修改：重新讀取、比對後再送，不要直接覆蓋 |
 | `request_id_conflict` | 同一個 request_id 被用在不同內容：新的請求請換新的 ID |
 | `busy`（503） | 資料庫暫時忙碌：用同一個 request_id 原樣重送 |

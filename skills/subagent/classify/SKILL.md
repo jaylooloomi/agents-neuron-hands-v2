@@ -9,7 +9,7 @@ description: hands 分類（subagent 能力）：判斷候選成果的類型（�
 
 ## 輸入
 
-一個或多個候選成果（title、summary、content_md、applies_when、basis、evidence 等）。
+一個或多個候選成果（title、summary、content_md、applies_when、basis、evidence 等），以及結果檔路徑（若有）。
 
 ## 判斷規則
 
@@ -23,6 +23,8 @@ description: hands 分類（subagent 能力）：判斷候選成果的類型（�
 3. applies_when：只寫必要條件與明確例外。背景不自動變成限制；已驗證情境、必要條件與未驗證延伸分開。不因分類擴大適用性或授權，也不把專案特定做法強行泛化。
 
 ## 輸出
+
+主 Agent 指定了結果檔時，用 Write 工具把下面的 JSON（不含程式碼區塊標記）以 UTF-8 寫進該檔，回覆只寫檔案路徑與一句摘要；宿主轉送回覆時可能把 `<`、`>` 改成 HTML 實體。沒有指定時才把 JSON 放在回覆中。
 
 ```json
 {

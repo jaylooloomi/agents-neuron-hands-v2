@@ -1,12 +1,13 @@
-# hands 本機 HTTP API 契約（API v1，工具 0.2.0）
+# hands 本機 HTTP API 契約（API v1，工具 0.2.1）
 
 這份是與程式一致的技術契約：`src/hands/api/app.py`、`src/hands/core/`。產品層級的規劃見 [../HTTP-API規劃.md](../HTTP-API規劃.md)；這裡記錄實作時採用的切分與欄位（工程決策 E24–E36）。
 
 ## 共通
 
 - **位址：** `state/service.json` 的 `base_url`。預設 `http://127.0.0.1:48731`，被占用時由系統分配埠。只接受 Host 為 127.0.0.1／localhost／[::1] 的請求，其他回 403 `forbidden_host`。
-- **呼叫方式：** skills 用 `hands call METHOD v1/<路徑> --stdin`，以 heredoc 送 UTF-8 JSON。這個指令會按需啟動服務並輸出回應 JSON。在 Windows Git Bash 下路徑不要加開頭斜線（E33）。
+- **呼叫方式：** skills 查詢時用 `hands call METHOD v1/<路徑> --stdin`，以 heredoc 送 UTF-8 JSON；寫入與含反斜線的請求先用 Write 工具寫成 UTF-8 檔案，再用 `--file <檔案>` 送出（E44）。這個指令會按需啟動服務並輸出回應 JSON。在 Windows Git Bash 下路徑不要加開頭斜線（E33）。
 - **請求本文：** UTF-8 JSON 物件。多出的未知欄位一律回 `invalid_input`，並列出可用欄位。
+- **文字欄位：** 除了 tab 與換行（CR 會正規化成換行），不接受其他 C0 控制字元與 U+007F；回 `invalid_input`，`details` 指出欄位與字碼（E42）。
 - **成功回應：** `{"ok": true, ...}`。寫入類回應附 `sync` 摘要：`enabled`、`state`、`scheduled`、`pending_push`、`last_error`、`last_snapshot_data_version`。
 - **錯誤回應：** `{"ok": false, "error": {"code", "message", "retryable", "details"?}}`。
 

@@ -9,7 +9,9 @@ description: hands 萃取（subagent 能力）：從指定的對話內容提取�
 
 ## 輸入
 
-主 Agent 會提供：對話內容（原文節錄，或用 `{{HANDS_CLI}} sessions render <session_id> --offset <N> --max-chars <M>` 讀取的指示與範圍）、來源資訊（agent_tool、session_id、session_title）、使用者指定的主題（若有）。只依提供或你實際讀到的內容判斷。
+主 Agent 會提供：對話內容（原文節錄，或用 `{{HANDS_CLI}} sessions render <session_id> --offset <N> --max-chars <M>` 讀取的指示與範圍）、來源資訊（agent_tool、session_id、session_title）、使用者指定的主題（若有），以及結果檔路徑（若有）。只依提供或你實際讀到的內容判斷。
+
+render 的 `#N` 是訊息編號。`#N.k 助手進度說明` 是宿主另外保存的助手說明，屬改寫摘要、不是原文。locator 可以寫 `#N` 或 `#N.k`；只靠進度說明支持的候選，要在 `confidence_notes` 註明「依據為宿主摘要」。
 
 ## 做法
 
@@ -27,7 +29,8 @@ description: hands 萃取（subagent 能力）：從指定的對話內容提取�
 
 ## 輸出格式
 
-回傳一個 JSON 程式碼區塊，外加最多三行說明：
+- 主 Agent 指定了結果檔：用 Write 工具把下面的 JSON（不含程式碼區塊標記）以 UTF-8 寫進該檔，回覆只寫檔案路徑與一句摘要。宿主轉送回覆時可能把 `<`、`>` 改成 HTML 實體，所以 JSON 不要只放在回覆裡。
+- 沒有指定結果檔：回傳一個 JSON 程式碼區塊，外加最多三行說明。
 
 ```json
 {
