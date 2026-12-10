@@ -1,0 +1,142 @@
+# hands 操作與疑難排解
+
+安裝見 [INSTALL.md](../INSTALL.md)，API 見 [dev/api-contract.md](dev/api-contract.md)。以下用 `hands` 代表管理 CLI：Windows 為 `~/.hands/runtime/Scripts/hands.exe`，macOS／Linux 為 `~/.hands/runtime/bin/hands`。
+
+## 日常使用（skills）
+
+skills 安裝在 `~/.claude/skills/hands-*`，新安裝或更新後要開新的對話才會載入。
+
+| 想做的事 | 對 Agent 說（例） | skill |
+|---|---|---|
+| 沉澱目前或某段既有對話 | 「幫我沉澱這段對話中的工作經驗、操作習慣與流程，並告訴我新增或更新了什麼。」 | hands-distill |
+| 依任務載入已保存的做法 | 「找出適用於「部署前檢查」的經驗、習慣與流程，說明做法及來源。」 | hands-load |
+| 查來源、修正、停用、還原、標記驗證 | 「hands 裡那條部署流程的來源是哪段對話？」「把它還原到上一版」 | hands-adjust |
+| 批次沉澱多個 session、接續上次批次 | 「用 hands 批次沉澱昨天在這個專案的對話」「繼續上次的批次沉澱」 | hands-batch-distill |
+| 整理已保存成果（去重、整併、過時標記） | 「整理 hands 的成果，合併重複的經驗」 | hands-organize |
+| 檢查狀態、更新、同步問題 | 「檢查 hands 狀態」「更新 hands」 | hands-install |
+
+hands-extract、hands-classify、hands-compare 是 subagent 用的指引，由主 Agent 委派時讀取，不需要直接呼叫。
+
+如果同時裝了其他記憶工具，觸發詞可能互相搶。這時明確說「用 hands …」，或直接輸入 `/hands-distill`、`/hands-load` 等。
+
+## 位置
+
+| 項目 | 位置 |
+|---|---|
+| 設定 | `~/.hands/config.json`（資料專案路徑與遠端、skills 目錄、服務埠、同步參數） |
+| 正式工作庫 | `~/.hands/data/hands.sqlite` |
+| 結構升級前的備份 | `~/.hands/data/backup/`（不自動刪除） |
+| 服務、同步、安裝狀態 | `~/.hands/state/`（service.json、sync-state.json、install-receipt.json、installed-skills.json、skill-updates/） |
+| 記錄 | `~/.hands/logs/service.log`、`service-stderr.log` |
+| 資料專案 | 預設 `D:/git/agents-neuron-hands-memory-v2`；快照在 `snapshots/hands.sqlite` 與 `snapshots/manifest.json` |
+
+## 狀態與更新
+
+```bash
+hands status            # 工作庫筆數與資料版本、服務、同步、資料專案
+hands status --json     # 完整細節
+```
+
+**更新：** 在工具專案執行 `git pull --ff-only`，再重跑 `python <工具專案>/scripts/bootstrap.py`。
+
+- 既有設定、資料與你修改過的 skills 都會保留；修改過的 skill 的新版另存在 `state/skill-updates/`。
+- 資料結構需要升級時，會先備份再遷移。
+- 更新期間會短暫關閉服務並重新啟動。
+
+## 快照同步
+
+每次成功保存後，服務會在約 1 秒後合併做一次一致快照，接著只提交 `snapshots/` 的兩個檔案並推送到資料專案遠端。
+
+- 本機保存與遠端同步是兩件事：推送失敗不會撤銷本機保存。
+- 推送失敗時記為待補推，以 30 秒起、最長 15 分鐘的間隔自動重試；服務下次啟動時也會補做。
+- 批次進度與載入計次不增加資料版本，不會單獨觸發同步。
+
+```bash
+hands sync              # 立即安排同步並等待結果（預設 30 秒）
+```
+
+| `last_error_code` | 意義 | 處理 |
+|---|---|---|
+| `offline` | 連不到遠端 | 本機已保存；網路恢復後會自動補推，或執行 `hands sync` |
+| `auth` | 遠端拒絕認證 | 在終端機確認 `git -C <資料專案> push` 能成功（Git 認證由使用者設定，hands 不會代輸入） |
+| `remote_missing` | 遠端倉庫不存在或無權限 | 檢查 `config.json` 的 `memory_remote` 與資料專案的 origin |
+| `remote_diverged` | 遠端有本機沒有的提交（例如另一台電腦寫入） | 第一階段只支援單機寫入：hands 不強制推送、不自動合併。先決定以哪一邊為準，再手動處理 |
+| `push_failed` | 其他推送錯誤 | 看 `hands status --json` 的 `last_error` 原文 |
+
+## 服務
+
+服務在任何 hands 指令需要時自動啟動，監聽 127.0.0.1，平常不需要手動管理。
+
+```bash
+hands service status
+hands service stop          # 會先完成待處理的同步
+hands service stop --force  # 服務沒有回應時
+```
+
+- 預設埠 48731，被占用時自動改用其他埠。實際位址寫在 `state/service.json`，CLI 會自己讀取。
+- 服務異常結束時，下一個 hands 指令會自動重新啟動它。
+- 不會設定開機自啟。
+
+## 備份與還原
+
+- **資料專案的快照就是備份：** 每個資料版本都有一個 Git 提交，可以用 `git log snapshots/manifest.json` 查歷史。
+- **換電腦或重裝：** 新環境沒有本機工作庫時，安裝會從資料專案的最新快照還原，並驗證 sha256 與完整性。
+- **需要用快照取代本機工作庫時**（例如本機檔案損壞）：
+  1. 執行 `hands service stop`。
+  2. 把 `~/.hands/data/hands.sqlite`（連同 `-wal`、`-shm`）移到別處保存，不要刪除。
+  3. 重跑 bootstrap，會從快照還原。
+
+  這會失去本機尚未同步的變更，先用 `hands status` 確認同步狀態。
+- **單筆內容回到舊版：** 用 hands-adjust（「把某某成果還原到第 N 版」）。這會建立新版本，不刪除歷史。
+
+## 批次沉澱與整理
+
+**批次沉澱（hands-batch-distill）：**
+
+- 依日期或專案列出 session（`hands sessions list --since 2026-12-09 --cwd <專案>`），建立批次後逐一處理，每個 session 的進度都會保存。
+- 中斷後說「繼續上次的批次沉澱」，會從未完成的 session 接續。
+- 已處理且內容沒變的 session 會自動略過。
+
+**整理（hands-organize）：**
+
+- 只處理已保存的成果，不重讀對話。
+- 整併會新增一筆整併成果並停用原成果，保留來源與版本，不刪除資料。
+- 過時標記需要具體依據；無人值守時只回報，不停用。
+
+## 排程（S07）：範本，尚未建立
+
+> 使用者尚未決定以下事項，所以 hands **沒有建立任何排程**：排程工具、執行時間、處理範圍、預算與失敗通知。以下只是決定後可以採用的範本：旗標已對照本機 claude.exe 2.1.322 的 `--help`，但沒有實際執行過（CLI 未登入）。
+
+| 選項 | 適用 | 限制 |
+|---|---|---|
+| Windows 工作排程器＋`claude -p` | 本機無人值守 | 需要 CLI 已登入、電腦開機；每次執行會消耗用量 |
+| Claude 桌面版的本機排程 | 已常開桌面版 | App 需在執行中 |
+| 雲端排程 | — | 雲端 Agent 連不到本機 `~/.hands` 與服務，不適用 |
+
+Windows 工作排程器範本（決定時間與範圍後才建立）：
+
+```powershell
+# 範本：未建立。<專案目錄>、時間、範圍、session 上限都需依使用者決定填入。
+$claude = "$env:USERPROFILE\.local\bin\claude.exe"
+$prompt = '用 hands 批次沉澱昨天在這個專案的對話，最多處理 10 個 session；遇到需要判斷的衝突只列入回報、不要覆蓋既有成果。'
+$action = New-ScheduledTaskAction -Execute $claude -Argument "-p `"$prompt`" --max-budget-usd 3" -WorkingDirectory '<專案目錄>'
+$trigger = New-ScheduledTaskTrigger -Daily -At 2:00am
+# Register-ScheduledTask -TaskName 'hands-nightly-batch' -Action $action -Trigger $trigger   ← 使用者同意後才執行
+```
+
+hands-batch-distill 與 hands-organize 都有「無人值守時」規則：只處理預先定義的範圍，衝突與過時判斷只回報不修改。
+
+## 疑難排解
+
+| 症狀 | 原因與處理 |
+|---|---|
+| `hands call` 回報 `API 路徑無效` | 在 Git Bash 下請寫 `v1/find`，不要加開頭斜線（Git Bash 會把 `/v1/...` 改寫成 Windows 路徑；新版 CLI 也會自動還原） |
+| 請求中的中文變成亂碼或 `invalid_input` | 不要把中文放在命令列參數；用 heredoc＋`--stdin`，或寫成 UTF-8 檔案用 `--file` |
+| `invalid_input` 的訊息提到控制字元（例如 U+0008） | 指令中的反斜線被宿主的 Bash 工具合併了（`\\b` 變成退格）：用 Write 工具把請求寫成 UTF-8 檔案，改用 `--file` 重送 |
+| `version_conflict` | 成果已被其他操作修改：重新讀取、比對後再送，不要直接覆蓋 |
+| `request_id_conflict` | 同一個 request_id 被用在不同內容：新的請求請換新的 ID |
+| `busy`（503） | 資料庫暫時忙碌：用同一個 request_id 原樣重送 |
+| 安裝回報資料專案「無法辨識」 | 目標路徑已有其他內容：hands 不會覆蓋，請改用 `--memory-dir` 指定其他位置或自行整理該目錄 |
+| 安裝回報 `incompatible_database` | 工作庫是較新版本的工具建立的：先更新工具，不要用舊工具覆蓋 |
+| skill 沒有被觸發 | 新安裝或更新後要開新對話；仍不觸發時直接輸入 `/hands-distill` 等 |
+| 其他錯誤 | `~/.hands/logs/service.log`、`service-stderr.log`，以及 `hands status --json` |
