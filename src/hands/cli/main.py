@@ -96,8 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--until", help="list：只列此時間（YYYY-MM-DD）之前修改的對話")
     p.add_argument("--limit", type=int, default=50)
     p.add_argument("--offset", type=int, default=0, help="render：從第幾個字元開始")
+    p.add_argument("--max-chars", type=int, default=25000, help="render：每頁最多字元數（預設 25000）")
     p.add_argument(
-        "--max-chars", type=int, default=25000, help="render：每頁最多字元數（預設 25000；Claude Code 的 Bash 工具約只顯示 30000 字）"
+        "--max-bytes",
+        type=int,
+        default=24000,
+        help="render：每頁最多 UTF-8 位元組數（預設 24000，0 表示不限；Claude Code 的 Bash 工具約 30KB 以上會另存成檔案）",
     )
     return parser
 
@@ -266,7 +270,9 @@ def cmd_sessions(args: argparse.Namespace, layout: HomeLayout) -> int:
     else:
         if not args.target:
             raise HandsError("render 需要 session_id 或 .jsonl 路徑")
-        result = sessions.render(args.target, cwd=args.cwd, offset=args.offset, max_chars=args.max_chars)
+        result = sessions.render(
+            args.target, cwd=args.cwd, offset=args.offset, max_chars=args.max_chars, max_bytes=args.max_bytes or None
+        )
     if args.json or args.action != "render":
         _print_json(result)
     else:

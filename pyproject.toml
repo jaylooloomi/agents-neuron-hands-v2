@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agents-neuron-hands-v2"
-version = "0.2.2"
+version = "0.2.3"
 description = "Agents Neuron Hands v2：把工作經驗、習慣與流程／SOP 沉澱成可追溯、可重用、可修訂的成果。"
 readme = "README.md"
 requires-python = ">=3.11"

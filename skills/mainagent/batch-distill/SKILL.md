@@ -12,7 +12,7 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 | 用途 | 指令 |
 |---|---|
 | 列出 sessions | `{{HANDS_CLI}} sessions list --since <YYYY-MM-DD> --until <YYYY-MM-DD> --cwd "<專案目錄>"`（日期依使用者指定，「今天」用 `date +%F` 取得；`--all-projects` 列出所有專案；`--limit N`） |
-| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0`（預設一頁 25000 字，依頁尾的 `--offset` 提示續讀） |
+| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0`（預設一頁最多 24000 位元組，依頁尾的 `--offset` 提示續讀） |
 | 建立批次工作 | `call POST v1/batches`：`{"request_id", "title", "scope": {...}, "items": [{"agent_tool": "claude-code", "session_id", "session_title", "fingerprint"}]}` |
 | 查看批次（接續用） | `{{HANDS_CLI}} call GET v1/batches`、`{{HANDS_CLI}} call GET v1/batches/<批次 id>` |
 | 更新單一 session 進度 | `call PATCH v1/batches/<批次 id>/items`：`{"agent_tool", "session_id", "status": "running|done|failed|skipped", "result": {...}, "error": "..."}` |

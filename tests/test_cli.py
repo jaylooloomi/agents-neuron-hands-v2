@@ -159,7 +159,7 @@ def test_sessions_current_list_and_render(tmp_path, monkeypatch):
     text = rendered["text"]
     assert "#1 使用者" in text and "以後部署前都先跑完整測試" in text and "[工具 Bash] 執行測試" in text
     assert "58 passed" in text and "THINKING-SECRET-42" not in text and "SIDECHAIN-PRIVATE-77" not in text
-    assert "壓縮摘要" in text and "壓縮前的原文無法取得" in text
+    assert "壓縮摘要" in text and "前面仍有原文" in text and "不在這份紀錄中" not in text
     page = sessions.render(sid, cwd=str(project), max_chars=50)
     assert page["next_offset"] == 50 and len(page["text"]) == 50
 

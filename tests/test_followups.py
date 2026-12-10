@@ -101,6 +101,7 @@ def test_merge_is_atomic_and_traceable(core):
     olds = core.get({"ids": [a, b], "purpose": "maintenance"})["items"]
     assert all(o["status"] == "disabled" for o in olds)
     assert core.revisions(a)["items"][-1]["change_reason"] == f"併入 {result['id']}：與另一筆重複，整併為規範"
+    assert core.revisions(result["id"])["items"][0]["change_reason"] == "整併既有成果：與另一筆重複，整併為規範"
     assert core.merge(dict(payload))["replayed"] is True
     found = core.find({"query": "UTF-8"})
     assert [i["id"] for i in found["items"]] == [result["id"]]  # 被取代的成果不再出現在任務查找

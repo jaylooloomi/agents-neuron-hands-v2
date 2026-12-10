@@ -71,9 +71,9 @@
 
 | 發現 | 影響 | 修正 | 驗證 |
 |---|---|---|---|
-| 其他 session 傳來的訊息存成 isMeta 的 user 訊息，render 與 list 都略過 | 由其他 session 驅動的對話，使用者要求整段缺漏 | render 以 `#N.k 其他 session 傳來的訊息（來自 …）` 標出；list 另計 `cross_session_messages`（E46） | test_render_and_list_include_cross_session_messages；第三輪 |
-| render 預設一頁 60000 字，超過 Bash 工具約 30000 字的顯示上限 | 宿主把輸出另存成檔案，subagent 要多次 Read，也容易漏讀 | 預設一頁改為 25000 字（E47） | test_render_default_page_fits_the_bash_tool_output_limit |
-| skill 要求「結果回來前不要結束這一輪」，驗收 session 因此用 `timeout … tail -f` 等待 | 通知要等等待指令結束才送達 | 改成先做不依賴結果的工作，沒有其他工作就結束這一輪等通知；不用 sleep、timeout 或輪詢（E48） | 第三輪 |
+| 其他 session 傳來的訊息存成 isMeta 的 user 訊息，render 與 list 都略過 | 由其他 session 驅動的對話，使用者要求整段缺漏 | render 以 `#N.k 其他 session 傳來的訊息（來自 …）` 標出；list 另計 `cross_session_messages`（E46） | test_render_and_list_include_cross_session_messages；第三輪：兩則訊息都以 `#N.k` 標出，list 計數 2 |
+| render 預設一頁 60000 字，超過 Bash 工具約 30000 字的顯示上限 | 宿主把輸出另存成檔案，subagent 要多次 Read，也容易漏讀 | 預設一頁改為 25000 字（E47） | 第三輪：中文頁仍超過上限，0.2.3 改以位元組計（E49） |
+| skill 要求「結果回來前不要結束這一輪」，驗收 session 因此用 `timeout … tail -f` 等待 | 通知要等等待指令結束才送達 | 改成先做不依賴結果的工作，沒有其他工作就結束這一輪等通知；不用 sleep、timeout 或輪詢（E48） | 第三輪沒有委派 subagent，未實測；第四輪驗證 |
 | `GET v1/batches` 清單沒有 `next`，skill 卻說從清單接續 | 接續時要自己再查 | skill 改讀 `GET v1/batches/<id>` 的 `next`（E48） | 第二輪實際就是這樣接續成功 |
 | 批次重新萃取把使用者還原掉的內容再提出來 | 可能違背使用者的還原決定 | distill 與 compare 比對前先看 revisions；被還原掉的內容沒有新依據就列為未解衝突（E48） | 第二輪主 Agent 已正確列為未解衝突 |
 | organize 的 PATCH 欄位沒有列出 `sources`、`relations` | 補充＋停用時，被停用那筆的來源與關聯可能遺失 | skill 補上欄位與做法（E48） | 第二輪驗收 session 自行帶上，結果正確 |
@@ -83,7 +83,30 @@
 
 ## 第三輪（hands 0.2.2）
 
-進行中：確認 render 收錄其他 session 的訊息，並讓 hands-organize 實際用 merge 整併兩筆互補的成果。
+第三輪確認跨 session 訊息的收錄，並讓 hands-organize 實際用 merge 整併兩筆互補的成果。merge 通過，render 的頁長沒有通過；hands 沒有回任何錯誤。
+
+| 步驟 | skill | 驗收 session 的結果 | 開發 session 核對 |
+|---|---|---|---|
+| T1 render 與 list | — | 0.2.2。標頭寫「其他 session 傳來的訊息 2 則以 #N.k 標出」；第二輪與第三輪的要求分別是 `#75.1`、`#176.1`，都註明來源 session。list 的 `cross_session_messages` 為 2，`user_turns` 仍為 1。**第 1 頁 25,570 字、31,808 位元組，被宿主另存成檔案（不通過）** | 新版 render 讀真實紀錄，結果相同。頁長問題成立：宿主顯示「31.1KB」，等於 31,808 / 1024，上限以位元組計 |
+| T2 merge 整併 | hands-organize（沒有委派） | 測試準備：用 Write＋`--file` 新增互補的兩筆流程：<br>• A `M01TCAKRPHKV0`：ruff check、修正後重跑、CI 理由<br>• B `M01TCAKT0HXXX`：ruff format、重新 git add、接著 ruff check<br>整理時用 9 組相近詞查找，群組只有 A、B。判斷兩筆各有對方沒有的有效內容，依 skill 用 `POST v1/merge` 建立 `M01TCANY9GTY5` | 新成果 r1：<br>• `derived_from` 指向 A、B<br>• 兩筆來源都沿用，locator 各自保留<br>• 內容依序 format → git add → check → 修正後重跑，保留 CI 理由<br>A、B 在 r2 停用（只改 status），原因「併入 M01TCANY9GTY5：…」，r1 仍讀得到。成果 10 筆（啟用 7、停用 3），沒有刪除；快照「資料版本 16」 |
+
+- **同步**：每次保存後都是 `synced`。bare 遠端新增快照提交 `ae14ed1`、`8a628f3`、`6048f64`。
+- **ClaudeX**：第三輪的工具呼叫只有 Bash、Write、Edit、Skill 與任務清單，`mcp__claudex__*` 為 0。
+- **沒有涵蓋的部分**：T2 沒有委派 subagent（只有兩筆短成果），新的等待方式沒有實測。
+- **驗收 session 自行加入的內容**：merge 內容多了一句提醒（修正後也要 `git add`）。A、B 原文都沒有這句，已標為推論。
+
+## 第三輪發現與 0.2.3 的修正
+
+| 發現 | 影響 | 修正 | 驗證 |
+|---|---|---|---|
+| render 一頁 25000 字，中文頁約 29–35KB，仍超過 Bash 工具約 30KB 的上限 | 第 1 頁被另存成檔案，subagent 要另外 Read | 每頁另以 UTF-8 位元組限制，預設 24000（`--max-bytes`）（E49） | test_render_default_page_fits_the_bash_tool_output_limit；真實紀錄分成 7 頁，每頁最多 24,493 位元組（含頁尾提示）；第四輪 |
+| 壓縮摘要標示「壓縮前的原文無法取得」，但紀錄前面的原文都在 | 萃取者可能以為前文缺漏，或把模型寫的摘要當成唯一紀錄 | 依摘要前面有沒有原文分別標示，前面有原文時寫明「重疊時以原文為準」；extract、distill skill 說明兩種標示（E50） | test_compact_summary_label_depends_on_whether_original_text_is_present；真實紀錄 `#128` 的標示已正確；第四輪 |
+| merge 後新成果 r1 的修改原因只有固定的「整併既有成果」 | 從新成果看不出整併理由 | r1 寫成「整併既有成果：<change_reason>」（E51） | test_merge_is_atomic_and_traceable |
+| skill 內引用其他 skill 的路徑是相對路徑 | 依賴目前目錄是專案根目錄 | 原因是驗收環境的渲染指令傳入相對路徑；正式安裝的預設值是絕對路徑，第四輪起驗收環境也改傳絕對路徑。另外讓安裝程式把路徑參數一律轉成絕對路徑（E52） | test_install_stores_relative_path_options_as_absolute_paths |
+
+## 第四輪（hands 0.2.3）
+
+進行中：確認 render 每頁都直接在 Bash 顯示、壓縮摘要的新標示，並委派 subagent 萃取，觀察新的等待方式。
 
 ## 與 ClaudeX 的觸發重疊（R2）
 
@@ -91,5 +114,5 @@
   - 「幫我沉澱這段對話」符合 claudex-memory 的觸發詞，ClaudeX MCP 指示也要求在沉澱時提出全域條目；
   - 查詢與還原的說法也接近 ClaudeX 的觸發詞。
 - 本次驗收一律明確呼叫 hands-* skills，ClaudeX 寫入工具也在專案設定中 deny，所以沒有實際衝突。
-- 第二輪的說法（沉澱習慣、批次沉澱 session、整理並合併重複的經驗）也符合 claudex-memory 的觸發詞，同樣都由 hands-* 處理。
+- 第二、三輪的說法（沉澱習慣、批次沉澱 session、整理並合併重複的經驗）也符合 claudex-memory 的觸發詞，同樣都由 hands-* 處理。
 - 使用者決定維持已確認的 S02 範例文字，另外提示可以說「用 hands …」或 `/hands-distill`。

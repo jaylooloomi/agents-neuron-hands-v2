@@ -110,10 +110,41 @@ def test_render_default_page_fits_the_bash_tool_output_limit(tmp_path):
     entries = [{"type": "user", **base, "message": {"role": "user", "content": f"第 {i} 則：" + "內容" * 400}} for i in range(60)]
     _write(config_dir, project, sid, entries)
 
-    first = sessions.render(sid, cwd=str(project))
-    assert len(first["text"]) <= 25000 and first["next_offset"] == 25000
-    second = sessions.render(sid, cwd=str(project), offset=first["next_offset"])
-    assert second["text"] and second["text"] != first["text"]
+    # 宿主以位元組計算顯示上限：中文頁以 24000 位元組為限，分頁接起來等於完整內容。
+    whole = sessions.render(sid, cwd=str(project), max_chars=10**7, max_bytes=None)["text"]
+    pages, offset = [], 0
+    while offset is not None:
+        page = sessions.render(sid, cwd=str(project), offset=offset)
+        assert len(page["text"].encode("utf-8")) <= 24000 and page["text"]
+        pages.append(page["text"])
+        offset = page["next_offset"]
+    assert "".join(pages) == whole and len(pages) > 1
+
+    # 英數內容同樣受位元組上限限制（一字一位元組）。
+    ascii_sid = "cccccccc-dddd-eeee-ffff-111111111111"
+    _write(config_dir, project, ascii_sid, [{"type": "user", **base, "message": {"role": "user", "content": "x" * 60000}}])
+    first = sessions.render(ascii_sid, cwd=str(project))
+    assert len(first["text"].encode("utf-8")) == 24000 and first["next_offset"] == len(first["text"])  # 標頭含中文
+    second = sessions.render(ascii_sid, cwd=str(project), offset=first["next_offset"])
+    assert second["text"] == "x" * 24000 and second["next_offset"] == first["next_offset"] + 24000
+
+
+def test_compact_summary_label_depends_on_whether_original_text_is_present(tmp_path):
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    base = {"cwd": str(project), "timestamp": "2026-12-10T05:00:00Z"}
+    summary = {"type": "user", **base, "isCompactSummary": True, "message": {"role": "user", "content": "SUMMARY-TEXT"}}
+    starts_with_summary = "dddddddd-eeee-ffff-0000-111111111111"
+    _write(config_dir, project, starts_with_summary, [summary, {"type": "user", **base, "message": {"role": "user", "content": "之後的訊息"}}])
+    text = sessions.render(starts_with_summary, cwd=str(project))["text"]
+    assert "摘要之前的原文不在這份紀錄中" in text and "以原文為準" not in text
+
+    summary_after_original = "dddddddd-eeee-ffff-0000-222222222222"
+    _write(config_dir, project, summary_after_original, [{"type": "user", **base, "message": {"role": "user", "content": "原文"}}, summary])
+    result = sessions.render(summary_after_original, cwd=str(project))
+    assert "前面仍有原文" in result["text"] and "不在這份紀錄中" not in result["text"]
+    assert result["stats"]["compact_summaries"] == 1 and result["stats"]["compact_without_original"] == 0
 
 
 def _memory(**overrides) -> dict:
@@ -152,3 +183,29 @@ def test_control_characters_in_keywords_change_reason_and_sources():
     with pytest.raises(InvalidInput) as info:
         validate.sources([{"agent_tool": "claude-code", "session_id": "s1", "locator": "#1\x07"}], required=True)
     assert info.value.details[0]["field"] == "sources[0].locator"
+
+
+def test_install_stores_relative_path_options_as_absolute_paths(tmp_path, monkeypatch):
+    from hands.cli.install import Installer
+    from hands.paths import HomeLayout
+
+    monkeypatch.chdir(tmp_path)
+    installer = Installer(HomeLayout(tmp_path / "home"), skills_dir=".claude/skills", memory_dir="data", projects_root="projects")
+    assert installer.flags["skills_dir"] == str((tmp_path / ".claude" / "skills").resolve())
+    assert installer.flags["memory_repo_dir"] == str((tmp_path / "data").resolve())
+    assert installer.flags["projects_root"] == str((tmp_path / "projects").resolve())
+    assert Installer(HomeLayout(tmp_path / "home"), memory_remote="git@example.com:o/r.git").flags["memory_remote"] == "git@example.com:o/r.git"
+
+
+def test_render_rejects_paging_values_that_would_never_advance(tmp_path):
+    from hands.errors import InvalidInput
+
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    sid = "eeeeeeee-ffff-0000-1111-222222222222"
+    _write(config_dir, project, sid, [{"type": "user", "cwd": str(project), "message": {"role": "user", "content": "內容"}}])
+    for kwargs in ({"max_chars": 0}, {"offset": -1}, {"max_bytes": -1}):
+        with pytest.raises(InvalidInput):
+            sessions.render(sid, cwd=str(project), **kwargs)
+    assert sessions.render(sid, cwd=str(project), max_bytes=0)["next_offset"] is None

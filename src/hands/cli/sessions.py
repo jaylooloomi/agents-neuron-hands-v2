@@ -14,7 +14,11 @@
 其他 session 傳來的訊息：宿主把它存成 isMeta 的 user 訊息，內文包在 <cross-session-message> 裡。render 同樣以
 #N.k 標出並註明來源 session；list 另外計數，不算進使用者輪數。
 
-render 預設一頁 25000 字：Claude Code 的 Bash 工具只顯示約 30000 字，超過時會把輸出另存成檔案。
+render 分頁同時限制字元數（預設 25000）與 UTF-8 位元組數（預設 24000）。Claude Code 的 Bash 工具以位元組計算顯示
+上限（實測 31.1KB 的輸出被另存成檔案），中文一字 3 位元組，只限字元數時中文頁會超過上限。
+
+壓縮摘要：宿主壓縮對話時在紀錄中加入摘要，但這份紀錄前面的原文仍在。摘要之前有原文時，標明「以原文為準」；
+摘要出現在紀錄開頭時，才標明「摘要之前的原文不在這份紀錄中」。
 """
 
 from __future__ import annotations
@@ -220,7 +224,24 @@ def _is_narration(entry: dict[str, Any], block: dict[str, Any]) -> bool:
     return b"narration" in raw
 
 
-def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 25000) -> dict[str, Any]:
+def _page(text: str, offset: int, max_chars: int, max_bytes: int | None) -> str:
+    """從 offset 起取一頁：最多 max_chars 字，且 UTF-8 編碼不超過 max_bytes 位元組；至少一個字，避免分頁停住。"""
+    chunk = text[offset : offset + max_chars]
+    if not max_bytes:
+        return chunk
+    size = 0
+    for index, char in enumerate(chunk):
+        size += len(char.encode("utf-8", "replace"))
+        if size > max_bytes:
+            return chunk[: max(index, 1)]
+    return chunk
+
+
+def render(
+    target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 25000, max_bytes: int | None = 24000
+) -> dict[str, Any]:
+    if offset < 0 or max_chars < 1 or (max_bytes is not None and max_bytes < 0):
+        raise InvalidInput("render 的 offset 不能是負數，max_chars 至少 1，max_bytes 不能是負數（0 表示不限）")
     path = resolve(target, cwd)
     lines: list[str] = []
     turn = 0
@@ -228,6 +249,7 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
     seen_narration: set[tuple[Any, str]] = set()
     stats = {
         "compact_summaries": 0,
+        "compact_without_original": 0,
         "sidechain_skipped": 0,
         "tool_calls": 0,
         "narration": 0,
@@ -267,8 +289,13 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
                 continue
             if entry.get("isCompactSummary"):
                 stats["compact_summaries"] += 1
+                if turn == 0:
+                    stats["compact_without_original"] += 1
+                    label = "壓縮摘要：這份紀錄中沒有摘要之前的原文，以下僅為摘要"
+                else:
+                    label = "宿主壓縮摘要：這份紀錄前面仍有原文，摘要與原文重疊時以原文為準"
                 turn += 1
-                lines.append(f"\n#{turn} [壓縮摘要：此處之前的原文已被宿主壓縮，以下僅為摘要] {stamp}\n{_text_of(content).strip()}")
+                lines.append(f"\n#{turn} [{label}] {stamp}\n{_text_of(content).strip()}")
                 continue
             if isinstance(content, str):
                 turn += 1
@@ -323,6 +350,7 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
         if parts:
             turn += 1
             lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
+    overlapping = stats["compact_summaries"] - stats["compact_without_original"]
     header = (
         f"# 對話紀錄：{title or path.stem}\n"
         f"agent_tool={AGENT_TOOL} session_id={path.stem}\n"
@@ -337,11 +365,17 @@ def render(target: str, *, cwd: str | None = None, offset: int = 0, max_chars: i
             if stats["cross_session"]
             else ""
         )
-        + (f"\n注意：包含 {stats['compact_summaries']} 段宿主壓縮摘要，壓縮前的原文無法取得。" if stats["compact_summaries"] else "")
+        + (
+            f"\n注意：包含 {stats['compact_without_original']} 段宿主壓縮摘要，摘要之前的原文不在這份紀錄中。"
+            if stats["compact_without_original"]
+            else ""
+        )
+        + (f"\n包含 {overlapping} 段宿主壓縮摘要；這份紀錄前面仍有原文，重疊時以原文為準。" if overlapping else "")
     )
     text = header + "\n" + "\n".join(lines)
-    chunk = text[offset : offset + max_chars]
-    next_offset = offset + max_chars if offset + max_chars < len(text) else None
+    chunk = _page(text, offset, max_chars, max_bytes)
+    end = offset + len(chunk)
+    next_offset = end if end < len(text) else None
     return {
         "agent_tool": AGENT_TOOL,
         "session_id": path.stem,

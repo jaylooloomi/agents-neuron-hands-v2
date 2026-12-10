@@ -63,6 +63,10 @@ def find_tool_dir(explicit: str | None = None) -> Path | None:
     return None
 
 
+def _absolute(value: str | None) -> str | None:
+    return str(Path(value).expanduser().resolve()) if value else None
+
+
 class Installer:
     def __init__(
         self,
@@ -78,12 +82,14 @@ class Installer:
         sync_wait: float = 20.0,
     ) -> None:
         self.layout = layout
+        # 路徑參數一律存成絕對路徑：skills 內互相引用的路徑與之後重跑安裝都不能依賴當下的工作目錄。
+        # memory_remote 可能是 URL，照原樣保存。
         self.flags = {
-            "tool_dir": tool_dir,
-            "projects_root": projects_root,
-            "memory_repo_dir": memory_dir,
+            "tool_dir": _absolute(tool_dir),
+            "projects_root": _absolute(projects_root),
+            "memory_repo_dir": _absolute(memory_dir),
             "memory_remote": memory_remote,
-            "skills_dir": skills_dir,
+            "skills_dir": _absolute(skills_dir),
             "service_port": service_port,
         }
         self.start_service = start_service

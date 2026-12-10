@@ -3,12 +3,12 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E48）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E52）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 118 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 6 項，見 E42–E43、E46–E47）。
-- 工具版本：0.2.2（schema 2，API v1）。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 121 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 9 項，見 E42–E43、E46–E47、E49–E50、E52）。
+- 工具版本：0.2.3（schema 2，API v1）。
 - 最後更新：2026-12-10。
 
 ## 交付對照（S01–S09）
@@ -33,19 +33,19 @@
 | S06 | 異常如實回報、有限重試；人工查來源、修正、停用、單筆還原，保留版本 | 後續 | core revisions／restore；API；skill adjust | test_followups.py；隔離環境 CLI 實測：歷史、修正、還原到第 1 版、還原後來源回到該版。宿主驗收：第一輪 hands-adjust 查來源與歷史、還原到第 1 版得到第 3 版；第二輪整理時停用一筆並寫明原因 | ✅ |
 | S07 | 夜間排程啟動宿主 Agent 執行批次沉澱或整理 | 後續 | 只提供範本（docs/operations.md） | 不建立任何排程。使用者決定（2026-12-10）：宿主驗收通過後再決定排程細節 | ⏸ |
 | S08 | 批次沉澱：日期、專案或多 session；逐 session 進度、中斷接續、避免重複 | 後續 | cli sessions list／render；batch API；skill batch-distill | test_followups.py；隔離環境 CLI 實測：建立批次、done／failed、接續、新批次自動略過已處理 session。宿主驗收第二輪通過：依日期與專案列出、建立批次、指定 session 標為 skipped、中斷後從 open 批次接續、完成後批次 completed（實際萃取多個 session 只在 CLI 實測） | ✅ |
-| S09 | 整理已保存成果：去重、補充、合併、修正、過時標記，保留來源與版本 | 後續 | merge API；skill organize | test_followups.py（原子性、失敗不寫入）；隔離環境 CLI 實測整併。宿主驗收第二輪通過補充＋停用、修正與並存；merge 在第三輪驗收 | 🟡 |
+| S09 | 整理已保存成果：去重、補充、合併、修正、過時標記，保留來源與版本 | 後續 | merge API；skill organize | test_followups.py（原子性、失敗不寫入）；隔離環境 CLI 實測整併。宿主驗收第二輪通過補充＋停用、修正與並存；第三輪通過 merge：互補的兩筆整併成一筆，derived_from、來源、停用原因與版本都正確 | ✅ |
 
 ## 委託完成條件（開發執行約定 §6）
 
 | # | 條件 | 證據 | 狀態 |
 |---|---|---|---|
 | 1 | 乾淨環境安裝、按需啟動、重跑保留、範例；README 可重現 | test_install.py；隔離環境 bootstrap 六情境；README、INSTALL、operations | ✅ |
-| 2 | 真實 Claude Code 宿主驗證 skill 路徑與手動沉澱 | 新的桌面 session 驗收。第一輪（0.2.0）通過：skill 載入、委派 subagent 萃取與比對、新增、去重、補充升版、task 載入計次、查無、查來源與還原、同步到 bare 遠端。第二輪（0.2.1）通過：第一輪三個宿主問題的修正、批次沉澱與接續、整理。第二輪的新發現已在 0.2.2 修正（E46–E48），第三輪確認中（[evidence](docs/dev/evidence/2026-12-10-host-acceptance.md)） | 🟡 |
+| 2 | 真實 Claude Code 宿主驗證 skill 路徑與手動沉澱 | 新的桌面 session 驗收。第一輪（0.2.0）通過：skill 載入、委派 subagent 萃取與比對、新增、去重、補充升版、task 載入計次、查無、查來源與還原、同步到 bare 遠端。第二輪（0.2.1）通過：第一輪三個宿主問題的修正、批次沉澱與接續、整理。第三輪（0.2.2）通過：跨 session 訊息收錄、merge 整併。頁長與壓縮摘要標示的新發現已在 0.2.3 修正（E49–E52），第四輪確認中（[evidence](docs/dev/evidence/2026-12-10-host-acceptance.md)） | 🟡 |
 | 3 | 搜尋摘要、讀全文、來源與版次；避免重複；修訂保留舊版與原因；不同情境不覆蓋；同一交易 | test_core_write.py、test_core_read.py、test_followups.py | ✅ |
 | 4 | 繁中與英文錯誤訊息搜尋；關鍵字非唯一入口；更新後無過時快取；計次正確不灌高 | test_search.py、test_cache.py、test_core_read.py | ✅ |
 | 5 | 版本衝突、無效輸入、失敗交易、並行寫入、重試邊界；重送持久化與重啟 | test_core_write.py、test_concurrency.py（多執行緒＋多程序）、test_followups.py | ✅ |
 | 6 | 隔離 Git 遠端驗證快照、manifest、還原、補推；push 失敗不撤銷保存 | test_sync.py 11 項；隔離環境快照還原與 manifest 核對 | ✅ |
-| 7 | 後續已確認能力按階段補齊真實驗收 | S06、S08 已在宿主驗收通過；S09 的補充、停用、修正已通過，merge 在第三輪驗收。S07：使用者決定宿主驗收通過後再定 | 🟡 |
+| 7 | 後續已確認能力按階段補齊真實驗收 | S06、S08、S09（含 merge）已在宿主驗收通過。S07：使用者決定宿主驗收通過後再定 | 🟡 |
 | 8 | 可安裝的程式與 skills、測試結果、操作說明、與程式一致的規格、風險清單 | 分支內容；[api-contract](docs/dev/api-contract.md)；[operations](docs/operations.md)；[risks](docs/dev/risks.md)；[evidence](docs/dev/evidence/README.md) | ✅ |
 
 ## 使用者決定（2026-12-10）
@@ -67,9 +67,9 @@
 
 ## 下一步
 
-1. 第三輪宿主驗收（0.2.2）結束後，核對隔離工作庫與對話紀錄，結果補進 [host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)。第一、二輪已通過；第三輪涵蓋：
-   - render 收錄其他 session 傳來的訊息；
-   - hands-organize 實際用 merge 整併兩筆互補的成果。
+1. 第四輪宿主驗收（0.2.3）結束後，核對隔離工作庫與對話紀錄，結果補進 [host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)。第一至三輪已通過；第四輪涵蓋：
+   - render 每頁都直接在 Bash 顯示，不被另存成檔案；壓縮摘要的新標示；
+   - 委派 subagent 萃取時，主 Agent 依新的等待方式（沒有其他工作就結束這一輪等通知）。
 
    驗收用的隔離資料暫存在 session scratchpad，重開機可能被清除；被清除時依 host-observations 的步驟 1 重建：
 
@@ -82,5 +82,5 @@
    - 刪除 git-excluded 的 `.claude/` 與 `hostcheck/`，避免之後在這個資料夾開的 session 載入測試用 skills；
    - 合併 PR；
    - 照 INSTALL.md 做正式環境安裝，核對安裝回報與首次同步。
-3. 第一、二輪的 skills 調整已在 0.2.1、0.2.2 完成（E44、E45、E48）；第三輪若有新發現再調整。
+3. 各輪的 skills 調整已在 0.2.1–0.2.3 完成（E44、E45、E48、E50）；第四輪若有新發現再調整。
 4. 請使用者決定 S07 排程細節。

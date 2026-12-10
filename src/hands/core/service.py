@@ -719,7 +719,12 @@ class HandsCore:
         fields = validate.memory_fields({k: memory[k] for k in validate.MEMORY_FIELDS if k in memory}, partial=False, where="memory.")
         sources = validate.sources(memory.get("sources"), required=False)
         relations = validate.relations(memory.get("relations"))
-        create_reason = validate.change_reason(memory, required=False, default="整併既有成果")
+        # 新成果第 1 版也記下整併理由，從新成果本身就能看出為什麼整併（不必順著 derived_from 找原成果）。
+        prefix = "整併既有成果："
+        room = validate.LIMITS["change_reason"] - len(prefix)
+        create_reason = validate.change_reason(
+            memory, required=False, default=prefix + (reason if len(reason) <= room else reason[: room - 1] + "…")
+        )
         replaces_raw = payload.get("replaces")
         if not isinstance(replaces_raw, list) or not (1 <= len(replaces_raw) <= validate.LIMITS["ids"]):
             raise InvalidInput("replaces 必須是 1 筆以上被取代成果的清單", details=[{"field": "replaces", "message": "格式無效"}])

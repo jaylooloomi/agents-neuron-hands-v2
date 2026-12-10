@@ -1,4 +1,4 @@
-# hands 本機 HTTP API 契約（API v1，工具 0.2.2）
+# hands 本機 HTTP API 契約（API v1，工具 0.2.3）
 
 這份是與程式一致的技術契約：`src/hands/api/app.py`、`src/hands/core/`。產品層級的規劃見 [../HTTP-API規劃.md](../HTTP-API規劃.md)；這裡記錄實作時採用的切分與欄位（工程決策 E24–E36）。
 
@@ -74,7 +74,7 @@
 | `POST v1/memories` | 成果欄位＋`request_id`、`sources`、`relations?`、`change_reason?` | 201 `result: created`；內容與既有成果完全相同時 200 `result: duplicate`（附既有 id，不新增） |
 | `PATCH v1/memories/{id}` | `{request_id, expected_revision, changes?, change_reason, sources?, relations?}`，至少一項變更 | `result: updated`（新版次、`changed_fields`、`sources_added`）或 `result: no_change` |
 | `POST v1/memories/{id}/restore` | `{request_id, expected_revision, revision, change_reason, sources?}` | `result: restored`（新版次、`restored_from`、`changed_fields`）或 `no_change` |
-| `POST v1/merge` | `{request_id, memory: <成果欄位＋sources?、relations?>, replaces[{id, expected_revision}], change_reason}` | 201 `result: merged`（新 id、`disabled[{id, revision}]`、`relations_added`） |
+| `POST v1/merge` | `{request_id, memory: <成果欄位＋sources?、relations?>, replaces[{id, expected_revision}], change_reason}` | 201 `result: merged`（新 id、`disabled[{id, revision}]`、`relations_added`）；新成果第 1 版的修改原因為「整併既有成果：<change_reason>」 |
 
 寫入的共同保證：
 
