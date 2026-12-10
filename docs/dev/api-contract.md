@@ -1,4 +1,4 @@
-# hands 本機 HTTP API 契約（API v1，工具 0.2.3）
+# hands 本機 HTTP API 契約（API v1，工具 0.2.4）
 
 這份是與程式一致的技術契約：`src/hands/api/app.py`、`src/hands/core/`。產品層級的規劃見 [../HTTP-API規劃.md](../HTTP-API規劃.md)；這裡記錄實作時採用的切分與欄位（工程決策 E24–E36）。
 

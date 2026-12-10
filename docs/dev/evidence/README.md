@@ -16,8 +16,8 @@
 |---|---|
 | [2026-12-10-isolated-e2e.md](2026-12-10-isolated-e2e.md) | 真實 bootstrap 在隔離環境的六個情境：全新安裝、重跑、異常停止、0.1.0→0.2.0 升級（schema 遷移、skills 保留）、後續能力（歷史／還原／整併／批次）、新環境從快照還原 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
-| [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；各輪發現的宿主問題與 0.2.1–0.2.3 的修正；batch-distill（含中斷接續）、organize（含 merge） |
+| [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
-自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 121 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 9 項，見 E42–E43、E46–E47、E49–E50、E52）。
+自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 123 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54）。
 
 宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-acceptance，其中也寫明這次驗收方式本身的界線。

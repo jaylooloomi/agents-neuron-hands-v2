@@ -278,7 +278,8 @@ def cmd_sessions(args: argparse.Namespace, layout: HomeLayout) -> int:
     else:
         print(result["text"])
         if result.get("next_offset") is not None:
-            print(f"\n…（尚有內容，使用 --offset {result['next_offset']} 繼續）")
+            # 頁尾寫明本頁起點：紀錄內文可能引用舊的頁尾提示，讀者可用起點核對哪一行才是這一頁的提示。
+            print(f"\n…（本頁從 offset {result['offset']} 開始；尚有內容，使用 --offset {result['next_offset']} 繼續）")
     return EXIT_OK
 
 

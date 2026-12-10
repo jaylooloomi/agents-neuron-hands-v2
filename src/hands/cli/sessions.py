@@ -224,6 +224,14 @@ def _is_narration(entry: dict[str, Any], block: dict[str, Any]) -> bool:
     return b"narration" in raw
 
 
+def _seconds_between(earlier: str, later: str) -> float:
+    """兩個 ISO 時間（取到秒）相差幾秒；任一個無法解析時回 0。"""
+    try:
+        return (datetime.fromisoformat(later) - datetime.fromisoformat(earlier)).total_seconds()
+    except ValueError:
+        return 0.0
+
+
 def _page(text: str, offset: int, max_chars: int, max_bytes: int | None) -> str:
     """從 offset 起取一頁：最多 max_chars 字，且 UTF-8 編碼不超過 max_bytes 位元組；至少一個字，避免分頁停住。"""
     chunk = text[offset : offset + max_chars]
@@ -266,10 +274,14 @@ def render(
         sub += 1
         return f"#{turn}.{sub}"
 
+    compacted_at = ""  # 最近一個 compact_boundary 的時間：預先產生的摘要，條目時間早於實際套用壓縮的時間
     for entry in _entries(path):
         kind = entry.get("type")
         if kind == "custom-title":
             title = entry.get("customTitle") or title
+            continue
+        if kind == "system" and entry.get("subtype") == "compact_boundary":
+            compacted_at = (entry.get("timestamp") or "")[:19]
             continue
         if kind not in ("user", "assistant"):
             continue
@@ -294,8 +306,13 @@ def render(
                     label = "壓縮摘要：這份紀錄中沒有摘要之前的原文，以下僅為摘要"
                 else:
                     label = "宿主壓縮摘要：這份紀錄前面仍有原文，摘要與原文重疊時以原文為準"
+                when = stamp
+                if _seconds_between(stamp, compacted_at) > 60:
+                    # 宿主可能先在背景產生摘要、之後才套用：顯示套用時間，另註摘要產生時間（摘要只涵蓋到那時）。
+                    when = f"{compacted_at}（摘要產生於 {stamp}，只涵蓋到那時）"
+                compacted_at = ""
                 turn += 1
-                lines.append(f"\n#{turn} [{label}] {stamp}\n{_text_of(content).strip()}")
+                lines.append(f"\n#{turn} [{label}] {when}\n{_text_of(content).strip()}")
                 continue
             if isinstance(content, str):
                 turn += 1

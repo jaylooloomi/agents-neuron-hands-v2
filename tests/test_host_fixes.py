@@ -209,3 +209,41 @@ def test_render_rejects_paging_values_that_would_never_advance(tmp_path):
         with pytest.raises(InvalidInput):
             sessions.render(sid, cwd=str(project), **kwargs)
     assert sessions.render(sid, cwd=str(project), max_bytes=0)["next_offset"] is None
+
+
+def test_precomputed_compact_summary_shows_when_compaction_was_applied(tmp_path):
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    sid = "ffffffff-0000-1111-2222-333333333333"
+    base = {"cwd": str(project)}
+    _write(
+        config_dir,
+        project,
+        sid,
+        [
+            {"type": "user", **base, "timestamp": "2026-12-10T14:00:00Z", "message": {"role": "user", "content": "原文"}},
+            # 預先產生的摘要：條目時間（14:21:20）早於套用壓縮的時間（14:27:14）
+            {"type": "system", "subtype": "compact_boundary", **base, "timestamp": "2026-12-10T14:27:14.509Z"},
+            {"type": "user", **base, "isCompactSummary": True, "timestamp": "2026-12-10T14:21:20.570Z", "message": {"role": "user", "content": "SUMMARY-A"}},
+            # 一般壓縮：兩個時間只差不到一秒，照舊顯示摘要時間
+            {"type": "system", "subtype": "compact_boundary", **base, "timestamp": "2026-12-10T15:00:01.600Z"},
+            {"type": "user", **base, "isCompactSummary": True, "timestamp": "2026-12-10T15:00:00.944Z", "message": {"role": "user", "content": "SUMMARY-B"}},
+        ],
+    )
+    text = sessions.render(sid, cwd=str(project))["text"]
+    assert "以原文為準] 2026-12-10T14:27:14（摘要產生於 2026-12-10T14:21:20，只涵蓋到那時）\nSUMMARY-A" in text
+    assert "以原文為準] 2026-12-10T15:00:00\nSUMMARY-B" in text
+
+
+def test_render_footer_names_the_page_start_offset(tmp_path, capsys):
+    from hands.cli import main as cli
+
+    config_dir = Path(os.environ["CLAUDE_CONFIG_DIR"])
+    project = tmp_path / "proj"
+    project.mkdir()
+    sid = "ffffffff-0000-1111-2222-444444444444"
+    _write(config_dir, project, sid, [{"type": "user", "cwd": str(project), "message": {"role": "user", "content": "x" * 300}}])
+    code = cli.main(["--home", str(tmp_path / "home"), "sessions", "render", sid, "--cwd", str(project), "--offset", "100", "--max-chars", "50"])
+    out = capsys.readouterr().out
+    assert code == 0 and out.rstrip().splitlines()[-1] == "…（本頁從 offset 100 開始；尚有內容，使用 --offset 150 繼續）"
