@@ -28,7 +28,7 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 3. **建立批次工作**：把清單送到 `POST v1/batches`（`fingerprint` 照 list 的值帶入）。已成功處理過且內容沒變的 session 會自動標為 skipped。
 4. **逐一處理**（依批次的 `next` 欄位）：
    1. PATCH 該 session 為 `running`。
-   2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N>` 逐頁讀完該 session（一頁 25000 字，依頁尾的 `--offset` 提示繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
+   2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N>` 逐頁讀完該 session（一頁最多 24000 位元組，依每頁最後一行頁尾的 `--offset` 提示繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
       - 指定結果檔 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>.json`，要它用 Write 工具寫入，回覆只寫路徑與一句摘要。
       - subagent 可能在背景執行：等待方式見 hands-distill 步驟 2，不要用 sleep 或 timeout 等待。收到完成通知後用 Read 讀結果檔，不要從回覆文字複製 JSON。
    3. 依 hands-distill 的步驟 3–6 分類、比對（查既有成果，包括本批前面剛保存的）、保存、讀回；來源一律是該 session。

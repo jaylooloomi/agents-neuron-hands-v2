@@ -3,10 +3,10 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E54）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E55）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
-- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）。
+- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）；PR #2（文件：正式環境安裝與 S07 的證據）已於 2026-12-11 合併（merge commit `d6dba46`）。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 123 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54）。
 - 工具版本：0.2.4（schema 2，API v1）。
 - 最後更新：2026-12-11。
@@ -58,7 +58,7 @@
 | 正式環境安裝 | 宿主驗收通過後再裝 | 已在 PR 合併後照 INSTALL.md 安裝：工具專案與資料專案在 D:/git、skills 在 ~/.claude/skills，初始快照已推送到私有的 hands-memory-v2 遠端（[real-install](docs/dev/evidence/2026-12-10-real-install.md)） |
 | 與 ClaudeX 的觸發重疊（R2） | 維持已確認的 S02 範例文字 | 保留「用 hands …」或 `/hands-distill` 的提示（安裝回報、README、operations）；宿主驗收時觀察實際觸發 |
 | S07 排程（2026-12-11） | Claude 桌面版本機排程；每天 02:00；前一天、所有專案；每次最多 10 個 session；衝突與過時只寫進回報 | 不需登入 CLI。App 要開著、電腦要醒著，錯過時下次開 App 補跑；完成時用 App 的桌面通知。排程 `hands-nightly-batch` 已建立，手動執行一次通過（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） |
-| 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新 |
+| 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新；PR #2 已合併（`d6dba46`） |
 
 ## 目前失敗與風險
 
@@ -72,4 +72,8 @@
 
 1. 已完成：宿主驗收四輪通過（[host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；PR #1 已合併；正式環境已安裝並完成首次同步（[real-install](docs/dev/evidence/2026-12-10-real-install.md)）；S07 排程已建立並手動執行一次（[s07](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
 2. 2026-12-12 02:00 起，排程每天自動執行：在 App 側邊欄的 Scheduled 查看執行紀錄與每次的回報。
-3. 待使用者決定是否推送並合併：S07 的操作說明（README、operations.md 的建議設定、R13、E55），以及 hands-batch-distill 一處頁長說明的修正（仍寫「一頁 25000 字」，實際上限是 24000 位元組）。
+3. 功能分支最新的提交還沒推送。待使用者同意後，推送、開 PR 並合併。內容有兩部分：
+   - S07 的操作說明：README、operations.md 的建議設定、R13、E55；
+   - hands-batch-distill 一處頁長說明的修正：原本寫「一頁 25000 字」，實際上限是 24000 位元組。
+
+   合併後，要在正式環境用 hands-install 更新，安裝的 skills 才會換成新版。安裝程式依內容比對 skills，所以版本維持 0.2.4。
