@@ -62,6 +62,7 @@ def create_app(
     admin_token: str | None = None,
     on_shutdown_request: Callable[[], None] | None = None,
     allowed_hosts: frozenset[str] | set[str] = LOCAL_HOSTS,
+    about: Callable[[], dict[str, Any]] | None = None,
 ) -> FastAPI:
     app = FastAPI(
         title="hands 本機 API",
@@ -126,6 +127,24 @@ def create_app(
             **core.health(),
             "cache": core.cache.stats(),
             "sync": sync.status() if sync is not None else {"enabled": False},
+        }
+
+    @app.get("/v1/about")
+    def about_info() -> dict[str, Any]:
+        # 這台電腦的 hands 資訊（frontendspec 13.6）：工作目錄、本機儲存與資料專案由服務啟動時給的 about 提供。
+        health = core.health()
+        info: dict[str, Any] = {"home": None, "storage": None, "data_repo": None}
+        if about is not None:
+            info.update(about())
+        return {
+            "ok": True,
+            "about": {
+                "version": __version__,
+                "api_version": API_VERSION,
+                "schema_version": health["schema_version"],
+                "data_version": health["data_version"],
+                **info,
+            },
         }
 
     @app.get("/v1/domains")

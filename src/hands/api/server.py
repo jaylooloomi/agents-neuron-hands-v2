@@ -18,6 +18,7 @@ from pathlib import Path
 import uvicorn
 
 from .. import API_VERSION, __version__
+from ..about import collect as collect_about
 from ..config import load_config
 from ..core.service import HandsCore
 from ..errors import HandsError
@@ -122,7 +123,13 @@ def main(argv: list[str] | None = None) -> int:
         if server is not None:
             server.should_exit = True
 
-    app = create_app(core, sync=sync_worker, admin_token=token, on_shutdown_request=request_shutdown)
+    app = create_app(
+        core,
+        sync=sync_worker,
+        admin_token=token,
+        on_shutdown_request=request_shutdown,
+        about=lambda: collect_about(layout, config),
+    )
     info = {
         "pid": os.getpid(),
         "host": host,

@@ -110,16 +110,68 @@ def normalize_remote(url: str | None) -> str | None:
     return normalized.lower() if os.name == "nt" else normalized
 
 
-def has_identity(repo: Path) -> bool:
+FALLBACK_NAME = "hands-sync"
+FALLBACK_EMAIL = "hands-sync@localhost"
+
+
+def _identity(repo: Path) -> tuple[str, str] | None:
     name = run_git(repo, "config", "user.name", timeout=20)
     email = run_git(repo, "config", "user.email", timeout=20)
-    return name.ok and bool(name.stdout) and email.ok and bool(email.stdout)
+    if name.ok and name.stdout and email.ok and email.stdout:
+        return name.stdout, email.stdout
+    return None
+
+
+def has_identity(repo: Path) -> bool:
+    return _identity(repo) is not None
 
 
 def identity_args(repo: Path) -> list[str]:
     if has_identity(repo):
         return []
-    return ["-c", "user.name=hands-sync", "-c", "user.email=hands-sync@localhost"]
+    return ["-c", f"user.name={FALLBACK_NAME}", "-c", f"user.email={FALLBACK_EMAIL}"]
+
+
+def commit_name(repo: Path) -> str:
+    """提交快照時用的作者名稱：資料專案有 Git 身分就用它，否則是 hands-sync（和 identity_args 同一個判斷）。"""
+    identity = _identity(repo)
+    return identity[0] if identity else FALLBACK_NAME
+
+
+_SCP_REMOTE = re.compile(r"^(?:[\w.-]+@)?([\w-]+(?:\.[\w-]+)+):(?!//)(.+)$")
+_URL_REMOTE = re.compile(r"^([a-z][a-z0-9+.-]*)://(.*)$", re.IGNORECASE)
+
+
+def remote_parts(url: str | None) -> dict[str, str | None] | None:
+    """把遠端網址拆成主機、帳號與儲存庫名稱，給畫面顯示（frontendspec 13.6）。
+
+    不保留帳號密碼、連接埠與完整網址。本機路徑（含 file://）沒有主機與帳號；沒有網址時回傳 None。
+    """
+    text = (url or "").strip()
+    if not text:
+        return None
+    host: str | None = None
+    full = _URL_REMOTE.match(text)
+    scp = None if full else _SCP_REMOTE.match(text)
+    if full and full.group(1).lower() != "file":
+        authority, _, path = full.group(2).partition("/")
+        host = authority.rsplit("@", 1)[-1]  # 去掉帳號密碼
+        host = host.split("]", 1)[0] + "]" if host.startswith("[") else host.split(":", 1)[0]  # 去掉連接埠
+    elif full:
+        path = full.group(2)
+    elif scp:
+        host, path = scp.group(1), scp.group(2)
+    else:
+        path = text  # 本機路徑；主機名稱要有點，所以 Windows 的磁碟代號不會被當成主機
+    parts = [part for part in re.split(r"[\\/]+", path) if part]
+    name = parts[-1] if parts else None
+    if name and name.lower().endswith(".git"):
+        name = name[:-4]
+    return {
+        "host": host.lower() if host else None,
+        "owner": parts[-2] if host and len(parts) >= 2 else None,
+        "name": name or None,
+    }
 
 
 def commit_paths(repo: Path, paths: list[str], message: str) -> tuple[str | None, str | None]:
