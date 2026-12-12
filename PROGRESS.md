@@ -3,12 +3,12 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E55）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E58）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）；PR #2（文件：正式環境安裝與 S07 的證據）已於 2026-12-11 合併（merge commit `d6dba46`）；PR #3（S07 操作說明、batch-distill 頁長說明、第一次定時執行的證據）於 2026-12-12 合併。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 123 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54）。
-- 工具版本：0.2.4（schema 2，API v1）。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 135 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58）。
+- 工具版本：0.2.5（schema 2，API v1）。功能分支上的 0.2.5 尚未推送；main 與正式安裝仍是 0.2.4。
 - 最後更新：2026-12-12。
 
 ## 交付對照（S01–S09）
@@ -59,14 +59,14 @@
 | 與 ClaudeX 的觸發重疊（R2） | 維持已確認的 S02 範例文字 | 保留「用 hands …」或 `/hands-distill` 的提示（安裝回報、README、operations）；宿主驗收時觀察實際觸發 |
 | S07 排程（2026-12-11） | Claude 桌面版本機排程；每天 02:00；前一天、所有專案；每次最多 10 個 session；衝突與過時只寫進回報 | 不需登入 CLI。App 要開著、電腦要醒著，錯過時下次開 App 補跑；完成時用 App 的桌面通知。排程 `hands-nightly-batch` 已建立，手動執行一次通過（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） |
 | 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新；PR #2 已合併（`d6dba46`） |
-| S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。正式安裝的工具專案仍是 PR #1 的版本：程式相同，只差文件與 batch-distill 一行說明，不影響運作 |
+| S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。當時正式安裝維持 PR #1 的版本（程式相同，只差文件與 batch-distill 一行說明）；之後的安裝狀態見「下一步」3 |
 
 ## 目前失敗與風險
 
 - 沒有失敗的測試。
 - S07 首次執行的用量：輸出約 43 萬 tokens、快取讀取約 5,000 萬 tokens（4 個 session、約 1.08 萬筆紀錄，全部用 Opus 5.5）。用量隨前一天的對話量增加，上限是每次 10 個 session（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
 - 推送到遠端的快照，常比批次的最後一筆進度早一步：批次進度屬於運作表（R5），要等下一次成果變更才會進入遠端快照。兩次執行都觀察到，下一次執行時都已補上。成果本身一致，只影響從遠端還原後接續該批次的情況。
-- 超大對話紀錄逐頁讀取太慢（R18）：render 每讀一頁都從頭解析整個紀錄檔，1.97 GB 的紀錄讀一頁要 11.8 秒。2026-12-12 的定時執行因此改用自己的讀法，覆蓋範圍如實寫在批次結果。
+- 超大對話紀錄（R18）：0.2.4 的 render 每讀一頁都從頭解析整個紀錄檔，1.97 GB 的紀錄讀一頁要 11.8 秒，2026-12-12 的定時執行因此改用自己的讀法。功能分支上的 0.2.5 已修正，做法是快取轉換結果並提供精簡讀法（[evidence](docs/dev/evidence/2026-12-12-render-large-session.md)）。0.2.5 尚未推送，正式安裝仍是舊版。
 - Starlette 提示 TestClient 改用 httpx2 的棄用警告，不影響功能。
 - 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R18）。
 
@@ -74,5 +74,12 @@
 
 1. 已完成：宿主驗收四輪通過（[host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；PR #1 已合併；正式環境已安裝並完成首次同步（[real-install](docs/dev/evidence/2026-12-10-real-install.md)）；S07 排程已建立並手動執行一次（[s07](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
 2. 排程每天 02:00 自動執行（2026-12-12 已執行一次）：在 App 側邊欄的 Scheduled 查看執行紀錄與每次的回報。
-3. S07 的操作說明與 batch-distill 頁長說明的修正，已用 PR #3 合併。正式安裝的工具專案仍是 PR #1 的版本，只差文件與這一行 skill 說明，不影響運作；下次用 hands-install 更新即可換新（安裝程式依內容比對 skills，版本維持 0.2.4）。
-4. 處理 R18：render 依 fingerprint 快取轉換結果，並提供只讀對話文字的精簡讀法。
+3. 已合併到 main 的兩個 PR：
+   - PR #3：S07 的操作說明與 batch-distill 頁長說明；
+   - PR #4：服務在 Windows 背景執行時不跳出主控台視窗（E58，[evidence](docs/dev/evidence/2026-12-12-windowless-service.md)）。
+
+   正式環境的狀態：
+   - 工具專案已 pull 到 main（`2912ece`），服務已改用 pythonw.exe 執行。
+   - skills 是在 pull 之前（12/12 19:48）安裝的，batch-distill 仍是舊的頁長說明。實際依頁尾提示翻頁，不影響運作。
+   - 下次用 hands-install 更新時一併換新；安裝程式依內容比對 skills。
+4. R18 已在功能分支的 0.2.5 修正：快取轉換結果，並提供精簡讀法。待使用者同意後推送、開 PR 合併，再在正式環境用 hands-install 更新，夜間排程才會用到新版。

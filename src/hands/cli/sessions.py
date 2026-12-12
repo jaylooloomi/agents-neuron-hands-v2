@@ -19,6 +19,14 @@ render 分頁同時限制字元數（預設 25000）與 UTF-8 位元組數（預
 
 壓縮摘要：宿主壓縮對話時在紀錄中加入摘要，但這份紀錄前面的原文仍在。摘要之前有原文時，標明「以原文為準」；
 摘要出現在紀錄開頭時，才標明「摘要之前的原文不在這份紀錄中」。
+
+快取（R18）：紀錄檔可能有好幾 GB，每一頁都重新解析會讓讀完一個 session 要好幾個小時。CLI 把轉換結果快取在
+HANDS_HOME/tmp/render-cache；從 offset 0 讀時依 fingerprint 判斷是否重新轉換，繼續翻頁時沿用同一份轉換，
+進行中的 session 也不必每頁重新解析（見 _cached_convert）。
+
+精簡讀法（--brief）：只列對話文字，給轉換後仍有數十萬字以上的 session 用。使用者訊息與其他 session 的訊息全文保留；
+助手文字每則最多 BRIEF_TEXT_LIMIT 字；略過工具呼叫與工具結果；與原文重疊的壓縮摘要只留編號。
+只有工具呼叫的助手訊息不列出，但照樣編號，#N 與完整讀法相同（成果的來源位置依賴它）。
 """
 
 from __future__ import annotations
@@ -28,16 +36,22 @@ import binascii
 import json
 import os
 import re
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
 
+from .. import __version__
 from ..errors import InvalidInput, NotFound
 from ..paths import claude_config_dir
 
 AGENT_TOOL = "claude-code"
 TOOL_RESULT_LIMIT = 400
 TOOL_INPUT_LIMIT = 300
+BRIEF_TEXT_LIMIT = 1500  # 精簡讀法中，助手文字每則最多幾字
+RENDER_FORMAT = 1  # 轉換輸出的格式版本；改變 render 的輸出時調高，讓舊快取失效
+CACHE_MAX_AGE = 3 * 24 * 3600  # 快取檔超過 3 天沒用到就刪除
+SNAPSHOT_MAX_AGE = 6 * 3600  # 從 offset > 0 繼續讀時，沿用多久以內的轉換（紀錄檔在那之後的新增不讀）
 
 
 def projects_root() -> Path:
@@ -246,11 +260,114 @@ def _page(text: str, offset: int, max_chars: int, max_bytes: int | None) -> str:
 
 
 def render(
-    target: str, *, cwd: str | None = None, offset: int = 0, max_chars: int = 25000, max_bytes: int | None = 24000
+    target: str,
+    *,
+    cwd: str | None = None,
+    offset: int = 0,
+    max_chars: int = 25000,
+    max_bytes: int | None = 24000,
+    brief: bool = False,
+    cache_dir: Path | None = None,
 ) -> dict[str, Any]:
+    """轉換一個 session 並取一頁。給 cache_dir 時沿用快取的轉換結果，翻頁不必重新解析整個紀錄檔。"""
     if offset < 0 or max_chars < 1 or (max_bytes is not None and max_bytes < 0):
         raise InvalidInput("render 的 offset 不能是負數，max_chars 至少 1，max_bytes 不能是負數（0 表示不限）")
     path = resolve(target, cwd)
+    if cache_dir is not None:
+        converted = _cached_convert(path, brief, cache_dir, offset)
+    else:
+        converted = _convert(path, brief)
+        converted.update(converted=time.time(), grown=False)
+    text = converted["text"]
+    chunk = _page(text, offset, max_chars, max_bytes)
+    end = offset + len(chunk)
+    next_offset = end if end < len(text) else None
+    return {
+        "agent_tool": AGENT_TOOL,
+        "session_id": path.stem,
+        "title": converted["title"],
+        "path": str(path),
+        "brief": brief,
+        "turns": converted["turns"],
+        "total_chars": len(text),
+        "offset": offset,
+        "next_offset": next_offset,
+        "stats": converted["stats"],
+        "converted_at": _iso(converted["converted"]),
+        "grown": converted["grown"],
+        "text": chunk,
+    }
+
+
+def _cached_convert(path: Path, brief: bool, cache_dir: Path, offset: int = 0) -> dict[str, Any]:
+    """快取轉換結果（R18）。
+
+    紀錄檔可能有好幾 GB；每一頁都重新解析時，讀完一個 session 要好幾個小時。快取只放在本機的
+    HANDS_HOME/tmp/render-cache：
+    - 從 offset 0 讀：紀錄檔的大小或修改時間變了，就重新轉換。
+    - 從 offset > 0 繼續讀：紀錄檔只增不減、這份轉換不超過 SNAPSHOT_MAX_AGE 時，沿用同一份轉換。
+      進行中的 session 一直在寫入，這樣翻頁才不會每頁都重新解析，頁碼也不會因為新增內容而位移；
+      回傳的 grown 標明紀錄檔在轉換後又有新增，要讀新內容就從 offset 0 重新開始。
+    改變轉換輸出時要調高 RENDER_FORMAT。快取讀不到或寫不進去時照常轉換，不影響結果。
+    """
+    stat = path.stat()
+    mode = "brief" if brief else "full"
+    version = f"{RENDER_FORMAT}:{__version__}:{mode}"
+    fingerprint = f"{stat.st_size}-{stat.st_mtime_ns}"
+    cache_file = cache_dir / f"{path.stem}.{mode}.json"
+    try:
+        cached = json.loads(cache_file.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        cached = None
+    if isinstance(cached, dict) and cached.get("version") == version and isinstance(cached.get("text"), str):
+        same = cached.get("fingerprint") == fingerprint
+        snapshot = (
+            offset > 0
+            and stat.st_size >= int(cached.get("size") or 0)
+            and time.time() - float(cached.get("converted") or 0) < SNAPSHOT_MAX_AGE
+        )
+        if same or snapshot:
+            try:
+                os.utime(cache_file)  # 讀取中的快取不會被清掉
+            except OSError:
+                pass
+            cached["grown"] = not same
+            return cached
+    converted = _convert(path, brief)
+    converted.update(version=version, fingerprint=fingerprint, size=stat.st_size, converted=time.time())
+    temp = cache_dir / f"{cache_file.name}.{os.getpid()}.tmp"
+    try:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        temp.write_text(json.dumps(converted, ensure_ascii=False), encoding="utf-8")
+        os.replace(temp, cache_file)
+    except OSError:
+        # 目錄不可寫，或另一個讀者正開著快取檔（Windows 不能取代開啟中的檔案）：這次不快取。
+        try:
+            temp.unlink()
+        except OSError:
+            pass
+    _prune_cache(cache_dir)
+    converted["grown"] = False
+    return converted
+
+
+def _prune_cache(cache_dir: Path) -> None:
+    """刪除超過 CACHE_MAX_AGE 沒有用到的快取檔與殘留的暫存檔。"""
+    cutoff = time.time() - CACHE_MAX_AGE
+    try:
+        items = list(cache_dir.iterdir())
+    except OSError:
+        return
+    for item in items:
+        try:
+            if item.is_file() and item.stat().st_mtime < cutoff:
+                item.unlink()
+        except OSError:
+            continue
+
+
+def _convert(path: Path, brief: bool) -> dict[str, Any]:
+    """把紀錄轉成文字。brief 時只列對話文字（見模組說明），#N 編號與完整讀法相同。"""
     lines: list[str] = []
     turn = 0
     sub_turn, sub = -1, 0
@@ -260,6 +377,8 @@ def render(
         "compact_without_original": 0,
         "sidechain_skipped": 0,
         "tool_calls": 0,
+        "tool_results": 0,
+        "compact_omitted": 0,
         "narration": 0,
         "cross_session": 0,
         "unrecognized": 0,
@@ -311,7 +430,12 @@ def render(
                     # 宿主可能先在背景產生摘要、之後才套用：顯示套用時間，另註摘要產生時間（摘要只涵蓋到那時）。
                     when = f"{compacted_at}（摘要產生於 {stamp}，只涵蓋到那時）"
                 compacted_at = ""
+                overlapping_summary = turn > 0
                 turn += 1
+                if brief and overlapping_summary:
+                    stats["compact_omitted"] += 1
+                    lines.append(f"\n#{turn} [宿主壓縮摘要：與原文重疊，精簡讀法只留編號] {when}")
+                    continue
                 lines.append(f"\n#{turn} [{label}] {when}\n{_text_of(content).strip()}")
                 continue
             if isinstance(content, str):
@@ -333,8 +457,9 @@ def render(
                 if texts:
                     turn += 1
                     lines.append(f"\n#{turn} 使用者 {stamp}\n" + "\n".join(t.strip() for t in texts))
-                for result in results:
-                    lines.append(result)
+                stats["tool_results"] += len(results)
+                if not brief:
+                    lines.extend(results)
                 continue
             stats["unrecognized"] += 1
             continue
@@ -343,17 +468,19 @@ def render(
             stats["unrecognized"] += 1
             continue
         parts = []
+        texts: list[str] = []
         narrations = []
         for block in content:
             if not isinstance(block, dict):
                 continue
             if block.get("type") == "text" and block.get("text", "").strip():
                 parts.append(block["text"].strip())
+                texts.append(block["text"].strip())
             elif block.get("type") == "tool_use":
                 stats["tool_calls"] += 1
                 tool_input = block.get("input") or {}
-                brief = tool_input.get("description") or tool_input.get("command") or tool_input.get("file_path") or json.dumps(tool_input, ensure_ascii=False)
-                parts.append(f"[工具 {block.get('name')}] {_clip(str(brief), TOOL_INPUT_LIMIT)}")
+                gist = tool_input.get("description") or tool_input.get("command") or tool_input.get("file_path") or json.dumps(tool_input, ensure_ascii=False)
+                parts.append(f"[工具 {block.get('name')}] {_clip(str(gist), TOOL_INPUT_LIMIT)}")
             elif block.get("type") == "thinking" and _is_narration(entry, block):
                 note = block["thinking"].strip()
                 key = (message.get("id"), note)
@@ -363,15 +490,30 @@ def render(
         # 進度說明在同一則訊息的文字與工具呼叫之前；編號掛在前一個 #N 之下，不影響既有編號。
         for note in narrations:
             stats["narration"] += 1
+            if brief:
+                note = _clip(note, BRIEF_TEXT_LIMIT)
             lines.append(f"\n{sub_label()} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
         if parts:
+            # 只有工具呼叫的訊息在精簡讀法中不列出，但照樣編號：#N 與完整讀法相同。
             turn += 1
-            lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
+            if not brief:
+                lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
+            elif texts:
+                lines.append(f"\n#{turn} 助手 {stamp}\n" + _clip("\n".join(texts), BRIEF_TEXT_LIMIT))
     overlapping = stats["compact_summaries"] - stats["compact_without_original"]
+    if brief:
+        reading = (
+            f"已略過：思考內容、subagent 內部訊息 {stats['sidechain_skipped']} 則。\n"
+            f"精簡讀法：只列對話文字。略過工具呼叫 {stats['tool_calls']} 次與工具結果 {stats['tool_results']} 則；"
+            f"與原文重疊的壓縮摘要 {stats['compact_omitted']} 段只留編號；助手文字每則最多 {BRIEF_TEXT_LIMIT} 字。"
+            "只有工具呼叫的助手訊息不列出；#N 與完整讀法相同，所以會跳號。"
+        )
+    else:
+        reading = f"已略過：思考內容、subagent 內部訊息 {stats['sidechain_skipped']} 則；工具結果每則最多 {TOOL_RESULT_LIMIT} 字。"
     header = (
         f"# 對話紀錄：{title or path.stem}\n"
         f"agent_tool={AGENT_TOOL} session_id={path.stem}\n"
-        f"已略過：思考內容、subagent 內部訊息 {stats['sidechain_skipped']} 則；工具結果每則最多 {TOOL_RESULT_LIMIT} 字。"
+        + reading
         + (
             f"\n助手進度說明 {stats['narration']} 則以 #N.k 標出：那是宿主保存的改寫摘要，不是助手輸出的原文。"
             if stats["narration"]
@@ -387,21 +529,10 @@ def render(
             if stats["compact_without_original"]
             else ""
         )
-        + (f"\n包含 {overlapping} 段宿主壓縮摘要；這份紀錄前面仍有原文，重疊時以原文為準。" if overlapping else "")
+        + (
+            f"\n包含 {overlapping} 段宿主壓縮摘要；這份紀錄前面仍有原文，重疊時以原文為準。"
+            if overlapping and not brief
+            else ""
+        )
     )
-    text = header + "\n" + "\n".join(lines)
-    chunk = _page(text, offset, max_chars, max_bytes)
-    end = offset + len(chunk)
-    next_offset = end if end < len(text) else None
-    return {
-        "agent_tool": AGENT_TOOL,
-        "session_id": path.stem,
-        "title": title,
-        "path": str(path),
-        "turns": turn,
-        "total_chars": len(text),
-        "offset": offset,
-        "next_offset": next_offset,
-        "stats": stats,
-        "text": chunk,
-    }
+    return {"title": title, "turns": turn, "stats": stats, "text": header + "\n" + "\n".join(lines)}

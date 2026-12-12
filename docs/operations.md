@@ -28,6 +28,7 @@ hands-extract、hands-classify、hands-compare 是 subagent 用的指引，由�
 | 結構升級前的備份 | `~/.hands/data/backup/`（不自動刪除） |
 | 服務、同步、安裝狀態 | `~/.hands/state/`（service.json、sync-state.json、install-receipt.json、installed-skills.json、skill-updates/） |
 | 記錄 | `~/.hands/logs/service.log`、`service-stderr.log` |
+| render 快取 | `~/.hands/tmp/render-cache/`：`sessions render` 的轉換結果，內含對話文字。只在本機，3 天沒用到就自動刪除；也可以直接刪除 |
 | 資料專案 | 預設 `D:/git/agents-neuron-hands-memory-v2`；快照在 `snapshots/hands.sqlite` 與 `snapshots/manifest.json` |
 
 ## 狀態與更新
@@ -163,5 +164,6 @@ hands-batch-distill 與 hands-organize 都有「無人值守時」規則：只�
 | `busy`（503） | 資料庫暫時忙碌：用同一個 request_id 原樣重送 |
 | 安裝回報資料專案「無法辨識」 | 目標路徑已有其他內容：hands 不會覆蓋，請改用 `--memory-dir` 指定其他位置或自行整理該目錄 |
 | 安裝回報 `incompatible_database` | 工作庫是較新版本的工具建立的：先更新工具，不要用舊工具覆蓋 |
+| 出現標題是 `…\Scripts\python.exe` 的空白黑色視窗 | PR #4 之前的版本在 Windows 背景啟動服務時會配到看得見的主控台。關掉視窗會停止服務，下一個 hands 指令會自動重新啟動。更新到含 PR #4 的版本後，服務改用 pythonw.exe，不再出現 |
 | skill 沒有被觸發 | 新安裝或更新後要開新對話；仍不觸發時直接輸入 `/hands-distill` 等 |
 | 其他錯誤 | `~/.hands/logs/service.log`、`service-stderr.log`，以及 `hands status --json` |
