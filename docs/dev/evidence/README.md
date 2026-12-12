@@ -25,6 +25,7 @@
 | [2026-12-12-web-viewer.md](2026-12-12-web-viewer.md) | 網頁畫面（0.2.6）：打包檢查，以及用正式工作庫的唯讀快照在隔離環境做的瀏覽器實測 |
 | [2026-12-12-update-0.2.6.md](2026-12-12-update-0.2.6.md) | 正式環境更新到 0.2.6：依 hands-install 的步驟 pull 並重跑安裝，以及安裝回報、服務、網頁畫面與 skills 的查核；在新的對話驗證「打開 hands 畫面」 |
 | [2026-12-13-suggested-prompt.md](2026-12-13-suggested-prompt.md) | 建議 prompt（0.3.0）：自動測試、用正式工作庫唯讀快照做的 schema 2→3 遷移演練，以及用合成資料在隔離環境做的瀏覽器實測 |
+| [2026-12-13-update-0.3.0.md](2026-12-13-update-0.3.0.md) | 正式環境更新到 0.3.0：依 hands-install 的步驟 pull 並重跑安裝；資料庫先備份再升到第 3 版；服務、工作庫、同步、網頁畫面與 skills 的查核 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
