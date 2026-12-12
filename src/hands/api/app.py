@@ -2,7 +2,8 @@
 
 - 路徑以 /v1 開頭；所有資料規則都在共用核心，API 只負責傳輸、狀態碼與錯誤格式。
 - 只接受 Host 為 127.0.0.1／localhost／[::1] 的請求，降低瀏覽器 DNS rebinding 的風險。
-- 回覆一律是 JSON：成功 {"ok": true, ...}；失敗 {"ok": false, "error": {code, message, retryable, details}}。
+- API 回覆一律是 JSON：成功 {"ok": true, ...}；失敗 {"ok": false, "error": {code, message, retryable, details}}。
+- 另外提供唯讀網頁畫面（GET /、/ui/app.js、/ui/app.css），不屬於 v1 契約，見 web.py（E59）。
 契約說明見 docs/dev/api-contract.md。
 """
 
@@ -22,6 +23,7 @@ from ..core.service import HandsCore
 from ..errors import Busy, HandsError
 from ..storage.db import is_busy_error
 from ..sync.worker import SyncWorker
+from . import web
 
 log = logging.getLogger("hands.api")
 
@@ -239,4 +241,5 @@ def create_app(
             on_shutdown_request()
         return {"ok": True, "message": "服務即將關閉。"}
 
+    web.register(app)
     return app

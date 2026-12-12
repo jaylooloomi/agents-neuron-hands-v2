@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>hands 成果瀏覽</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/ui/app.css">
+<script src="/ui/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <h1>hands 成果瀏覽</h1>
+  <p id="status" class="status">讀取中…</p>
+</header>
+<p id="banner" class="banner" role="alert" hidden></p>
+<section class="stats" aria-label="統計">
+  <div id="kind-stats" class="chips"></div>
+  <div id="domain-stats" class="chips"></div>
+</section>
+<form id="filters" class="filters" role="search">
+  <input id="q" type="search" placeholder="搜尋標題、摘要與全文（中英文都可以）" aria-label="搜尋" autocomplete="off">
+  <select id="kind" aria-label="類型"><option value="">全部類型</option></select>
+  <select id="domain" aria-label="領域"><option value="">全部領域</option></select>
+  <label class="check"><input id="disabled" type="checkbox"> 包含停用</label>
+</form>
+<main class="layout">
+  <section class="list-pane" aria-label="成果清單">
+    <p id="list-meta" class="meta"></p>
+    <ol id="list" class="list"></ol>
+    <button id="more" class="more" type="button" hidden>載入更多</button>
+  </section>
+  <article id="detail" class="detail" aria-live="polite">
+    <p class="placeholder">點左邊的成果，查看全文、來源與版本歷史。</p>
+  </article>
+</main>
+</body>
+</html>
