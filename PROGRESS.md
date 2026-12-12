@@ -3,7 +3,7 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E58）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E59）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。已合併到 main 的 PR（日期，merge commit）：
@@ -14,7 +14,7 @@
   - PR #5（2026-12-12，`46bb64a`）：0.2.5，包含 R18 修正，以及 PR #4 的回歸測試與文件。
   - PR #6（2026-12-12，`f0d8cf0`）：文件，正式環境更新到 0.2.5 的結果與證據。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 135 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58）。
-- 工具版本：0.2.5（schema 2，API v1）。
+- 工具版本：0.2.6（schema 2，API v1）。正式安裝仍是 0.2.5，見「下一步」5。
 - 最後更新：2026-12-12。
 
 ## 交付對照（S01–S09）
@@ -67,6 +67,7 @@
 | 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新；PR #2 已合併（`d6dba46`） |
 | S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。當時正式安裝維持 PR #1 的版本（程式相同，只差文件與 batch-distill 一行說明）；之後的安裝狀態見「下一步」3 |
 | 0.2.5 交付（2026-12-12） | 推送、開 PR 合併，並更新正式安裝 | 內容是 R18 修正，以及 PR #4 的回歸測試與文件。以 PR #5 合併（`46bb64a`），正式環境同日更新到 0.2.5（[evidence](docs/dev/evidence/2026-12-12-update-0.2.5.md)） |
+| 網頁畫面（2026-12-12） | 做一個簡單的唯讀網頁畫面，快速看到沉澱了哪些成果；只看成果，不含批次紀錄 | 由 hands 服務提供，用 `hands ui` 開啟（E59，[設計](docs/dev/specs/2026-12-12-web-viewer-design.md)）。0.2.6 在 feature 分支完成；推送、合併與更新安裝要另外取得使用者同意 |
 
 ## 目前失敗與風險
 
