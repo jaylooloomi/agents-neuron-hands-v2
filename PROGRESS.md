@@ -6,7 +6,13 @@
 - 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E58）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
-- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）；PR #2（文件：正式環境安裝與 S07 的證據）已於 2026-12-11 合併（merge commit `d6dba46`）；PR #3（S07 操作說明、batch-distill 頁長說明、第一次定時執行的證據）於 2026-12-12 合併。
+- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。已合併到 main 的 PR（日期，merge commit）：
+  - PR #1（2026-12-10，`bfa8d20`）：第一版，包含核心、API、CLI、快照同步、安裝與 skills。
+  - PR #2（2026-12-11，`d6dba46`）：文件，正式環境安裝與 S07 的證據。
+  - PR #3（2026-12-12，`469b52a`）：S07 操作說明、batch-distill 頁長說明、第一次定時執行的證據。
+  - PR #4（2026-12-12，`2912ece`）：服務在 Windows 背景執行時不跳出主控台視窗。
+  - PR #5（2026-12-12，`46bb64a`）：0.2.5，包含 R18 修正，以及 PR #4 的回歸測試與文件。
+  - PR #6（2026-12-12，`f0d8cf0`）：文件，正式環境更新到 0.2.5 的結果與證據。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 135 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58）。
 - 工具版本：0.2.5（schema 2，API v1）。
 - 最後更新：2026-12-12。
