@@ -73,6 +73,7 @@
 | 0.2.5 交付（2026-12-12） | 推送、開 PR 合併，並更新正式安裝 | 內容是 R18 修正，以及 PR #4 的回歸測試與文件。以 PR #5 合併（`46bb64a`），正式環境同日更新到 0.2.5（[evidence](docs/dev/evidence/2026-12-12-update-0.2.5.md)） |
 | 網頁畫面（2026-12-12） | 做一個簡單的唯讀網頁畫面，快速看到沉澱了哪些成果；只看成果，不含批次紀錄 | 由 hands 服務提供，用 `hands ui` 開啟（E59，[設計](docs/dev/specs/2026-12-12-web-viewer-design.md)）。使用者同意推送、合併並更新正式安裝；以 PR #8 合併（`19a75d5`），正式環境同日更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)） |
 | 建議 prompt（2026-12-12） | 流程與經驗多一個「建議 prompt」欄位，新增時必填，遇到相同情況時讓 AI Agent 直接參考；網頁畫面只顯示 SQLite 裡的資料，頂部只留成果筆數；版面小改，清單與篩選維持現狀 | 0.3.0，E60，[設計](docs/dev/specs/2026-12-12-suggested-prompt-design.md)。skills 不在 SQLite，所以畫面不顯示。已在 `feature/hands-v2` 實作，通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）；使用者同意推送、合併並更新正式安裝；以 PR #10 合併（`c31e4b0`），正式環境在 2026-12-13 更新到 0.3.0（[evidence](docs/dev/evidence/2026-12-13-update-0.3.0.md)） |
+| 既有成果補建議 prompt（2026-12-13） | 先看 3 筆樣本；同意寫法後，照這個寫法補完全部 | 依 hands-organize 的「補建議 prompt」，111 筆啟用中的流程與經驗都已補上，每筆多一個版本（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)） |
 
 ## 目前失敗與風險
 
@@ -105,4 +106,4 @@
 6. 建議 prompt（0.3.0，E60）已以 PR #10 合併到 main（`c31e4b0`），並通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）。正式環境已在 2026-12-13 更新到 0.3.0（[evidence](docs/dev/evidence/2026-12-13-update-0.3.0.md)）：
    - 資料庫先備份，再升到第 3 版；升級後，0.2.x 不能再開這個資料庫（R20）。
    - 待做：在宿主驗證沉澱時寫 prompt、載入時先列出 prompt。下一次 02:00 的定時執行也會照新規則沉澱。
-   - 待決定：既有的 111 筆流程與經驗還沒有建議 prompt。要不要用 hands-organize 補，先給使用者看 3 筆樣本再決定。
+   - 已完成（2026-12-13）：使用者看過 3 筆樣本後同意寫法，111 筆啟用中的流程與經驗都已補上建議 prompt（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)）。複製按鈕實際寫入剪貼簿，待使用者在畫面上試按。

@@ -10,7 +10,7 @@
 
 例外：宿主驗收在使用者的 Claude 桌面 app 進行，CLAUDE_CONFIG_DIR 無法隔離。改用專案層 skills 指向隔離的 HANDS_HOME，並用專案設定擋住 ClaudeX 的寫入工具（見 host-acceptance）。
 
-正式環境安裝（real-install）與 S07 是在使用者的實際環境執行，使用正式資料遠端與 `~/.claude/skills`。S07 依使用者決定沉澱真實對話，所以證據只記數量與識別碼，不記對話內容與成果標題。網頁畫面的瀏覽器實測依使用者同意，用正式工作庫的唯讀快照（隔離的 HANDS_HOME、另一個埠、關閉同步），證據只記數量與查詢用的關鍵字，不記成果標題或內容。建議 prompt 的遷移演練依使用者核准的設計，也用正式工作庫的唯讀快照，證據只記筆數與檢查結果；它的瀏覽器實測只用合成資料。
+正式環境安裝（real-install）與 S07 是在使用者的實際環境執行，使用正式資料遠端與 `~/.claude/skills`。S07 依使用者決定沉澱真實對話，所以證據只記數量與識別碼，不記對話內容與成果標題。網頁畫面的瀏覽器實測依使用者同意，用正式工作庫的唯讀快照（隔離的 HANDS_HOME、另一個埠、關閉同步），證據只記數量與查詢用的關鍵字，不記成果標題或內容。建議 prompt 的遷移演練依使用者核准的設計，也用正式工作庫的唯讀快照，證據只記筆數與檢查結果；它的瀏覽器實測只用合成資料。既有成果補建議 prompt 是依使用者同意在正式環境寫入，證據同樣只記數量與識別碼。
 
 指令透過 Git Bash 執行，這是 Windows 上 Claude Code Bash 工具使用的 shell。
 
@@ -26,6 +26,7 @@
 | [2026-12-12-update-0.2.6.md](2026-12-12-update-0.2.6.md) | 正式環境更新到 0.2.6：依 hands-install 的步驟 pull 並重跑安裝，以及安裝回報、服務、網頁畫面與 skills 的查核；在新的對話驗證「打開 hands 畫面」 |
 | [2026-12-13-suggested-prompt.md](2026-12-13-suggested-prompt.md) | 建議 prompt（0.3.0）：自動測試、用正式工作庫唯讀快照做的 schema 2→3 遷移演練，以及用合成資料在隔離環境做的瀏覽器實測 |
 | [2026-12-13-update-0.3.0.md](2026-12-13-update-0.3.0.md) | 正式環境更新到 0.3.0：依 hands-install 的步驟 pull 並重跑安裝；資料庫先備份再升到第 3 版；服務、工作庫、同步、網頁畫面與 skills 的查核 |
+| [2026-12-13-backfill-prompts.md](2026-12-13-backfill-prompts.md) | 既有成果補建議 prompt：依 hands-organize 先給 3 筆樣本，使用者同意後補完 111 筆；草稿的檢查與抽查、逐筆寫入，以及寫入後的查核 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
