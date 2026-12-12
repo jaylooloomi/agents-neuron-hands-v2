@@ -120,6 +120,13 @@ function listError(message) {
 
 async function loadList(append = false) {
   if (append && (state.next === null || state.loadingMore)) return;
+  if (!append) {
+    // 換條件時先停掉自動載入：舊清單的下一頁位置不能用在新條件上，等新的第一頁回來再接著看底部。
+    // 舊條件還在路上的下一頁會因為序號不同被丟掉，不能讓它擋住新條件的載入。
+    endObserver.unobserve(listEnd);
+    state.next = null;
+    state.loadingMore = false;
+  }
   const seq = append ? state.listSeq : ++state.listSeq;
   const offset = append ? state.next : 0;
   $("more").hidden = true;
@@ -144,16 +151,19 @@ async function loadList(append = false) {
   } catch (error) {
     if (seq !== state.listSeq) return;
     if (append) {
+      // 載入下一頁失敗：停掉自動載入，改由「載入更多」重試；不然底部還在畫面內時會不停重送。
+      endObserver.unobserve(listEnd);
       $("more").hidden = false;
-    } else {
-      state.next = null;
-      renderCount("");
-      renderKindCounts(null);
-      $("list").replaceChildren();
-      listError(error.message);
+      return;
     }
+    state.next = null;
+    renderCount("");
+    renderKindCounts(null);
+    $("list").replaceChildren();
+    listError(error.message);
   } finally {
-    if (append) state.loadingMore = false;
+    // 舊條件的下一頁晚回來時，不能清掉新條件正在載入的標記，否則同一頁會被要兩次。
+    if (append && seq === state.listSeq) state.loadingMore = false;
   }
   if (seq === state.listSeq) watchListEnd();
 }
