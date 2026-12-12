@@ -238,14 +238,15 @@ class HandsCore:
             "applies_when": fields["applies_when"],
             "basis": fields["basis"],
             "verification_status": fields["verification_status"],
+            "suggested_prompt": fields["suggested_prompt"],
             "status": "active",
             "created_at": now,
             "updated_at": now,
         }
         conn.execute(
             "INSERT INTO memories (id, title, summary, keywords, kind, domain_id, content_md, applies_when,"
-            " basis, verification_status, status, current_revision, created_at, updated_at, use_count)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, 0)",
+            " basis, verification_status, suggested_prompt, status, current_revision, created_at, updated_at, use_count)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', 1, ?, ?, 0)",
             (
                 memory_id,
                 record["title"],
@@ -257,6 +258,7 @@ class HandsCore:
                 record["applies_when"],
                 record["basis"],
                 record["verification_status"],
+                record["suggested_prompt"],
                 now,
                 now,
             ),
@@ -305,7 +307,8 @@ class HandsCore:
         proposed = dict(proposed, updated_at=now)
         cursor = conn.execute(
             "UPDATE memories SET title = ?, summary = ?, keywords = ?, kind = ?, domain_id = ?, content_md = ?,"
-            " applies_when = ?, basis = ?, verification_status = ?, status = ?, current_revision = ?, updated_at = ?"
+            " applies_when = ?, basis = ?, verification_status = ?, suggested_prompt = ?, status = ?,"
+            " current_revision = ?, updated_at = ?"
             " WHERE id = ? AND current_revision = ?",
             (
                 proposed["title"],
@@ -317,6 +320,7 @@ class HandsCore:
                 proposed["applies_when"],
                 proposed["basis"],
                 proposed["verification_status"],
+                proposed["suggested_prompt"],
                 proposed["status"],
                 revision,
                 now,
@@ -588,6 +592,7 @@ class HandsCore:
                     "applies_when": snapshot.get("applies_when"),
                     "basis": snapshot.get("basis"),
                     "verification_status": snapshot.get("verification_status"),
+                    "suggested_prompt": snapshot.get("suggested_prompt"),
                     "status": snapshot.get("status"),
                 },
                 "sources": self._revision_sources(conn, memory_id, number),
@@ -603,6 +608,7 @@ class HandsCore:
         "applies_when",
         "basis",
         "verification_status",
+        "suggested_prompt",
     )
 
     def restore(self, memory_id: str, payload: Any) -> dict[str, Any]:
@@ -851,6 +857,7 @@ class HandsCore:
             "applies_when": row["applies_when"],
             "basis": row["basis"],
             "verification_status": row["verification_status"],
+            "suggested_prompt": row["suggested_prompt"],
             "status": row["status"],
             "current_revision": row["current_revision"],
             "created_at": row["created_at"],

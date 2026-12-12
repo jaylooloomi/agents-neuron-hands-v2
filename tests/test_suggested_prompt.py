@@ -64,3 +64,134 @@ def test_schema_3_database_without_the_column_is_rejected(db_path):
     drop_prompt_column(db_path)
     with pytest.raises(IncompatibleDatabase):
         schema.open_checked(db_path)
+
+
+# ---------------------------------------------------------------------- 欄位規則
+
+
+def get_one(core, mid):
+    return core.get({"ids": [mid], "purpose": "maintenance"})["items"][0]
+
+
+def fields_of(exc):
+    return {item["field"] for item in exc.value.details}
+
+
+@pytest.mark.parametrize("kind", ["procedure", "experience"])
+def test_procedure_and_experience_need_a_prompt_on_create(core, kind):
+    for value in (None, "   "):
+        with pytest.raises(InvalidInput) as exc:
+            core.create(memory(kind=kind, suggested_prompt=value))
+        assert "suggested_prompt" in fields_of(exc)
+    payload = memory(kind=kind)
+    payload.pop("suggested_prompt")
+    with pytest.raises(InvalidInput) as exc:
+        core.create(payload)
+    assert "suggested_prompt" in fields_of(exc)
+    assert core.data_version() == 0
+
+
+@pytest.mark.parametrize("kind", ["preference", "standard"])
+def test_preference_and_standard_may_skip_the_prompt(core, kind):
+    payload = memory(kind=kind)
+    payload.pop("suggested_prompt")
+    assert get_one(core, core.create(payload)["id"])["suggested_prompt"] is None
+    other = core.create(memory(kind=kind, suggested_prompt=None, applies_when="另一個情境。"))["id"]
+    assert get_one(core, other)["suggested_prompt"] is None
+    with_prompt = core.create(memory(kind=kind, suggested_prompt=PROMPT, applies_when="第三個情境。"))["id"]
+    assert get_one(core, with_prompt)["suggested_prompt"] == PROMPT
+    with pytest.raises(InvalidInput) as exc:
+        core.create(memory(kind=kind, suggested_prompt="  ", applies_when="第四個情境。"))
+    assert "suggested_prompt" in fields_of(exc)
+
+
+def test_prompt_is_trimmed_keeps_lines_and_is_limited(core):
+    mid = core.create(memory(suggested_prompt="  第一行\r\n第二行  "))["id"]
+    assert get_one(core, mid)["suggested_prompt"] == "第一行\n第二行"
+    core.create(memory(suggested_prompt="字" * 2000, applies_when="上限內的情境。"))
+    for bad in ("字" * 2001, "含退格\b字元", 123):
+        with pytest.raises(InvalidInput) as exc:
+            core.create(memory(suggested_prompt=bad, applies_when="其他情境。"))
+        assert "suggested_prompt" in fields_of(exc)
+
+
+def test_update_changes_the_prompt_but_cannot_clear_it(core):
+    mid = core.create(memory())["id"]
+    result = core.update(
+        mid, {"request_id": rid(), "expected_revision": 1, "changes": {"suggested_prompt": PROMPT}, "change_reason": "改 prompt"}
+    )
+    assert result["result"] == "updated" and result["revision"] == 2 and result["changed_fields"] == ["suggested_prompt"]
+    assert get_one(core, mid)["suggested_prompt"] == PROMPT
+    for value in (None, "  "):
+        with pytest.raises(InvalidInput) as exc:
+            core.update(
+                mid, {"request_id": rid(), "expected_revision": 2, "changes": {"suggested_prompt": value}, "change_reason": "清空"}
+            )
+        assert "suggested_prompt" in fields_of(exc)
+    core.update(mid, {"request_id": rid(), "expected_revision": 2, "changes": {"summary": "新的摘要。"}, "change_reason": "改摘要"})
+    assert get_one(core, mid)["suggested_prompt"] == PROMPT
+
+
+def test_merge_into_a_procedure_needs_a_prompt(core):
+    a = core.create(memory())["id"]
+    b = core.create(memory(applies_when="Linux 主機也適用。"))["id"]
+    merged = {k: v for k, v in memory(applies_when="Windows 與 Linux 主機。").items() if k not in ("request_id", "sources")}
+    merged.pop("suggested_prompt")
+    payload = {
+        "request_id": rid(),
+        "memory": merged,
+        "replaces": [{"id": a, "expected_revision": 1}, {"id": b, "expected_revision": 1}],
+        "change_reason": "同一做法",
+    }
+    with pytest.raises(InvalidInput) as exc:
+        core.merge(payload)
+    assert "suggested_prompt" in fields_of(exc)
+    new_id = core.merge(dict(payload, request_id=rid(), memory=dict(merged, suggested_prompt=PROMPT)))["id"]
+    assert get_one(core, new_id)["suggested_prompt"] == PROMPT
+
+
+# ---------------------------------------------------------------------- 版本與還原
+
+
+def test_prompt_changes_are_versioned_and_restorable(core):
+    mid = core.create(memory(suggested_prompt="第一版 prompt"))["id"]
+    core.update(
+        mid, {"request_id": rid(), "expected_revision": 1, "changes": {"suggested_prompt": "第二版 prompt"}, "change_reason": "改 prompt"}
+    )
+    assert core.revisions(mid)["items"][1]["changed_fields"] == ["suggested_prompt"]
+    assert core.revision(mid, 1)["content"]["suggested_prompt"] == "第一版 prompt"
+    restored = core.restore(mid, {"request_id": rid(), "expected_revision": 2, "revision": 1, "change_reason": "回到第一版"})
+    assert restored["changed_fields"] == ["suggested_prompt"]
+    assert get_one(core, mid)["suggested_prompt"] == "第一版 prompt"
+
+
+def test_restoring_a_version_from_before_the_field_clears_the_prompt(db_path):
+    mid = HandsCore(db_path).create(memory())["id"]
+    # 模擬升級前就存在的流程：資料列沒有 prompt，舊版快照也沒有這個欄位。
+    conn = sqlite3.connect(db_path)
+    conn.execute("UPDATE memories SET suggested_prompt = NULL WHERE id = ?", (mid,))
+    conn.execute(
+        "UPDATE memory_revisions SET snapshot_json = json_remove(snapshot_json, '$.suggested_prompt') WHERE memory_id = ?",
+        (mid,),
+    )
+    conn.commit()
+    conn.close()
+    core = HandsCore(db_path)
+    core.update(
+        mid, {"request_id": rid(), "expected_revision": 1, "changes": {"suggested_prompt": PROMPT}, "change_reason": "補建議 prompt：依全文整理"}
+    )
+    assert core.revisions(mid)["items"][1]["changed_fields"] == ["suggested_prompt"]
+    assert core.revision(mid, 1)["content"]["suggested_prompt"] is None
+    restored = core.restore(mid, {"request_id": rid(), "expected_revision": 2, "revision": 1, "change_reason": "回到舊版"})
+    assert restored["changed_fields"] == ["suggested_prompt"]
+    assert get_one(core, mid)["suggested_prompt"] is None
+
+
+# ---------------------------------------------------------------------- 讀取
+
+
+def test_get_returns_the_prompt_but_find_summaries_do_not(core):
+    mid = core.create(memory())["id"]
+    assert get_one(core, mid)["suggested_prompt"] == memory()["suggested_prompt"]
+    found = core.find({"query": "Windows curl"})
+    assert found["items"][0]["id"] == mid and "suggested_prompt" not in found["items"][0]

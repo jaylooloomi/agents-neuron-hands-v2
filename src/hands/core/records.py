@@ -10,7 +10,8 @@ from typing import Any
 
 from ..util import canonical_json, normalize_newlines, sha256_text
 
-SNAPSHOT_FORMAT = 1
+# 2：加入 suggested_prompt（schema 3）；讀舊快照時缺這一欄視為 NULL。
+SNAPSHOT_FORMAT = 2
 
 # 進入版本快照的業務欄位；use_count 是運作統計，刻意排除。
 SNAPSHOT_FIELDS = (
@@ -24,6 +25,7 @@ SNAPSHOT_FIELDS = (
     "applies_when",
     "basis",
     "verification_status",
+    "suggested_prompt",
     "status",
     "created_at",
     "updated_at",
@@ -40,6 +42,7 @@ CONTENT_FIELDS = (
     "applies_when",
     "basis",
     "verification_status",
+    "suggested_prompt",
     "status",
 )
 
