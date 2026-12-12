@@ -1,7 +1,7 @@
-"""唯讀網頁畫面：由本機服務提供三個固定的靜態檔，不屬於 /v1 API 契約（E59）。
+"""唯讀網頁畫面：由本機服務提供一份寫死的靜態檔清單，不屬於 /v1 API 契約（E59、E61）。
 
-畫面只呼叫既有的 v1 讀取 API；業務規則仍只在共用核心。
-設計見 docs/dev/specs/2026-12-12-web-viewer-design.md。
+畫面只呼叫既有的 v1 讀取 API 與 GET /v1/sync；業務規則仍只在共用核心。
+設計見 docs/dev/specs/frontendspec.md。
 """
 
 from __future__ import annotations
@@ -26,23 +26,39 @@ SECURITY_HEADERS = {
     "Cache-Control": "no-store",
 }
 
-# 路徑 → (檔名, media type)。只有這三個固定路徑，沒有路徑參數。
+# 頁面用到的 JS 模組（src/hands/web/js/）；新增模組時要加在這裡，測試會檢查清單與檔案一致。
+JS_MODULES = (
+    "main",
+    "api",
+    "dom",
+    "icons",
+    "labels",
+    "text",
+    "header",
+    "sidebar",
+    "list",
+    "detail",
+    "markdown",
+    "highlight",
+)
+
+# 路徑 → (套件內的檔名, media type)。清單寫死，沒有路徑參數；清單外的路徑一律 404。
 ASSETS = {
     "/": ("index.html", "text/html"),
-    "/ui/app.js": ("app.js", "text/javascript"),
     "/ui/app.css": ("app.css", "text/css"),
+    **{f"/ui/js/{name}.js": (f"js/{name}.js", "text/javascript") for name in JS_MODULES},
 }
 
 
 def read_asset(name: str) -> bytes:
-    return resources.files("hands.web").joinpath(name).read_bytes()
+    return resources.files("hands.web").joinpath(*name.split("/")).read_bytes()
 
 
 def _serve(name: str, media_type: str) -> Callable[[], Response]:
     def serve() -> Response:
         return Response(content=read_asset(name), media_type=media_type, headers=SECURITY_HEADERS)
 
-    serve.__name__ = "web_" + name.replace(".", "_")
+    serve.__name__ = "web_" + name.replace("/", "_").replace(".", "_")
     return serve
 
 

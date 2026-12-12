@@ -1,27 +1,37 @@
-"""唯讀網頁畫面（E59）：靜態檔、安全標頭、Host 限制、只用維護讀取，以及 hands ui 指令。"""
+"""唯讀網頁畫面（E59、E61）：靜態檔清單、安全標頭、Host 限制、只用維護讀取，以及 hands ui 指令。"""
 
 from __future__ import annotations
 
 import json
+import re
 import urllib.request
+from importlib import resources
 
 import pytest
 from fastapi.testclient import TestClient
 
 from hands.api.app import create_app
+from hands.api.web import ASSETS, JS_MODULES
 from hands.cli import main as cli
 from hands.cli import service
 from hands.config import default_config, write_config
 from hands.paths import HomeLayout
 from hands.storage import schema
 
-ASSETS = [("/", "text/html"), ("/ui/app.js", "text/javascript"), ("/ui/app.css", "text/css")]
+# SVG 的命名空間是識別字，不是網址；檢查外部網址時先拿掉。
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+UNSAFE = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", 'setAttribute("style"')
 
 
 @pytest.fixture
 def client(core):
     with TestClient(create_app(core), base_url="http://127.0.0.1") as test_client:
         yield test_client
+
+
+@pytest.fixture
+def scripts(client):
+    return {name: client.get(f"/ui/js/{name}.js").text for name in JS_MODULES}
 
 
 @pytest.fixture
@@ -37,13 +47,13 @@ def home(tmp_path):
     service.stop(layout, force=True)
 
 
-@pytest.mark.parametrize("path, media_type", ASSETS)
-def test_assets_are_served_with_security_headers(client, path, media_type):
+@pytest.mark.parametrize("path", sorted(ASSETS))
+def test_assets_are_served_with_security_headers(client, path):
     response = client.get(path)
     assert response.status_code == 200
-    assert response.headers["content-type"] == f"{media_type}; charset=utf-8"
+    assert response.headers["content-type"] == f"{ASSETS[path][1]}; charset=utf-8"
     csp = response.headers["content-security-policy"]
-    for directive in ("default-src 'none'", "script-src 'self'", "connect-src 'self'", "frame-ancestors 'none'"):
+    for directive in ("default-src 'none'", "script-src 'self'", "style-src 'self'", "connect-src 'self'", "frame-ancestors 'none'"):
         assert directive in csp
     assert response.headers["x-content-type-options"] == "nosniff"
     assert response.headers["referrer-policy"] == "no-referrer"
@@ -51,34 +61,63 @@ def test_assets_are_served_with_security_headers(client, path, media_type):
     assert response.headers["cache-control"] == "no-store"
 
 
-def test_page_is_traditional_chinese_and_loads_only_local_assets(client):
+def test_asset_list_matches_the_packaged_files():
+    found = set()
+
+    def walk(node, prefix=""):
+        for child in node.iterdir():
+            if child.name in ("__init__.py", "__pycache__"):
+                continue
+            if child.is_dir():
+                walk(child, f"{prefix}{child.name}/")
+            else:
+                found.add(f"{prefix}{child.name}")
+
+    walk(resources.files("hands.web"))
+    assert found == {name for name, _ in ASSETS.values()}
+
+
+def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, scripts):
     html = client.get("/").text
     assert '<html lang="zh-Hant">' in html and "hands 成果瀏覽" in html
-    assert 'src="/ui/app.js"' in html and 'href="/ui/app.css"' in html
-    for path, _ in ASSETS:
-        text = client.get(path).text
-        assert "http://" not in text and "https://" not in text
+    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/app.css", "/ui/js/main.js"]
+    assert '<script type="module" src="/ui/js/main.js">' in html
+    assert "style=" not in html
+    for name, script in scripts.items():
+        for imported in re.findall(r'from\s+"([^"]+)"', script):
+            assert re.fullmatch(r"\./([a-z]+)\.js", imported), f"{name}: {imported}"
+            assert imported[2:-3] in JS_MODULES, f"{name}: {imported}"
+    for path in ASSETS:
+        text = client.get(path).text.replace(SVG_NAMESPACE, "")
+        assert "http://" not in text and "https://" not in text, path
 
 
-def test_script_reads_with_maintenance_and_never_parses_data_as_html(client):
-    script = client.get("/ui/app.js").text
+def test_scripts_read_with_maintenance_and_never_parse_data_as_html(scripts):
+    script = "\n".join(scripts.values())
     assert 'purpose: "maintenance"' in script
     assert '"task"' not in script
-    for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
-        assert unsafe not in script
+    for unsafe in UNSAFE:
+        assert unsafe not in script, unsafe
 
 
-def test_header_uses_only_sqlite_data(client):
-    script = client.get("/ui/app.js").text
-    assert "/v1/health" not in script and "同步：" not in script and "資料版本" not in script
+def test_header_reads_sync_status_without_writing(scripts):
+    script = "\n".join(scripts.values())
+    assert "/v1/sync" in script and "/v1/health" not in script
+    # 畫面只讀：唯一的 POST 是讀全文（維護讀取），不會觸發同步或任何寫入。
+    assert script.count('method: "POST"') == 1
+    assert re.search(r'"/v1/get",\s*\{\s*method: "POST"', script)
 
 
-def test_detail_shows_the_suggested_prompt_with_a_copy_button(client):
-    script = client.get("/ui/app.js").text
+def test_detail_shows_the_suggested_prompt_with_a_copy_button(client, scripts):
+    script = "\n".join(scripts.values())
     for text in ("suggested_prompt", "建議 prompt", "navigator.clipboard.writeText", "已複製", "請按 Ctrl+C 複製", "還沒有建議 prompt"):
         assert text in script
     css = client.get("/ui/app.css").text
-    assert ".prompt-text" in css and ".copy" in css
+    assert ".prompt-text" in css and ".copy-button" in css
+
+
+def test_icons_carry_their_licenses(scripts):
+    assert "ISC License" in scripts["icons"] and "The MIT License (MIT)" in scripts["icons"]
 
 
 def test_web_routes_follow_host_guard(core):
@@ -87,8 +126,8 @@ def test_web_routes_follow_host_guard(core):
     assert response.status_code == 403 and response.json()["error"]["code"] == "forbidden_host"
 
 
-@pytest.mark.parametrize("path", ["/ui/", "/ui/x.js", "/ui/__init__.py", "/index.html"])
-def test_only_the_three_fixed_paths_are_served(client, path):
+@pytest.mark.parametrize("path", ["/ui/", "/ui/app.js", "/ui/js/", "/ui/js/x.js", "/ui/js/main", "/ui/__init__.py", "/index.html"])
+def test_only_listed_paths_are_served(client, path):
     assert client.get(path).status_code == 404
 
 
@@ -134,4 +173,7 @@ def test_ui_page_is_served_by_the_real_service(home, capsys):
     with urllib.request.urlopen(url, timeout=10) as response:
         html = response.read().decode("utf-8")
         csp = response.headers["Content-Security-Policy"]
+    with urllib.request.urlopen(url + "ui/js/main.js", timeout=10) as response:
+        main_type = response.headers["Content-Type"]
     assert "hands 成果瀏覽" in html and "default-src 'none'" in csp
+    assert main_type.startswith("text/javascript")

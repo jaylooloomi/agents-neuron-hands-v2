@@ -9,6 +9,7 @@
 1. 檢查 Python ≥ 3.11 與 git。
 2. 若這個 HANDS_HOME 的服務正在運行，先請它關閉（Windows 會鎖住執行中的套件檔案；未完成的同步會先完成）。
 3. 建立或沿用 <HANDS_HOME>/runtime 虛擬環境，安裝這個 checkout 的 hands 與相依套件（有 uv 就用 uv，否則用 pip）。
+   安裝前先清掉 checkout 裡 setuptools 的 build/lib，原始碼已經刪除的檔案才不會被打包進去。
 4. 執行 runtime 內的 `hands install --tool-dir <checkout> …`，輸出安裝回報；結束碼與 hands install 相同。
 """
 
@@ -77,6 +78,30 @@ def run(command: list[str], **kwargs) -> int:
     return subprocess.call(command, **kwargs)
 
 
+def clear_stale_build(tool_dir: Path) -> None:
+    """清掉 setuptools 留在 checkout 裡的 build/lib。
+
+    從 checkout 安裝時，setuptools 先把套件複製到 build/lib 再打包，但不會刪掉上次留下、原始碼已經移除的檔案，
+    這些舊檔會跟著裝進去（實例：0.3.1 移除的 web/app.js）。build/ 列在 .gitignore，裡面只有建置產物。
+    """
+    stale = tool_dir / "build" / "lib"
+    if stale.is_dir():
+        say(f"清掉上次建置留下的 {stale}")
+        shutil.rmtree(stale)
+
+
+def install_package(uv: str | None, python: Path, tool_dir: Path) -> int:
+    """把 checkout 的 hands 與相依套件裝進 runtime；回傳結束碼。"""
+    clear_stale_build(tool_dir)
+    if uv:
+        return run([uv, "pip", "install", "--quiet", "--python", str(python), "--reinstall-package", PACKAGE, str(tool_dir)])
+    code = run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", str(tool_dir)])
+    if code == 0:
+        # 同版本號時 pip 可能沿用舊檔：強制重裝工具本身（不動相依套件）。
+        code = run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-deps", "--force-reinstall", str(tool_dir)])
+    return code
+
+
 def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         try:
@@ -120,13 +145,7 @@ def main(argv: list[str] | None = None) -> int:
     else:
         say(f"沿用既有執行環境 {runtime}")
 
-    if uv:
-        code = run([uv, "pip", "install", "--quiet", "--python", str(python), "--reinstall-package", PACKAGE, str(tool_dir)])
-    else:
-        code = run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", str(tool_dir)])
-        if code == 0:
-            # 同版本號時 pip 可能沿用舊檔：強制重裝工具本身（不動相依套件）。
-            code = run([str(python), "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-deps", "--force-reinstall", str(tool_dir)])
+    code = install_package(uv, python, tool_dir)
     if code != 0:
         return fail("安裝 hands 套件失敗（請檢查網路與上方訊息）；既有資料與設定未被修改。")
 
