@@ -21,6 +21,7 @@
 | [2026-12-11-s07-schedule.md](2026-12-11-s07-schedule.md) | S07 夜間排程：桌面版排程 `hands-nightly-batch` 的設定；手動觸發一次，實際沉澱前一天的真實對話（4 個 session，新增 133、更新 6），核對批次、來源、版本與私有遠端的快照；這次執行的用量；2026-12-12 第一次定時執行（1 個 session，新增 19），以及超大紀錄檔讀取太慢的觀察（R18） |
 | [2026-12-12-render-large-session.md](2026-12-12-render-large-session.md) | R18 修正（0.2.5）：在 1.97 GB 的真實紀錄上比較 0.2.4 與 0.2.5 的讀取時間；render 快取、同一輪翻頁沿用同一份轉換、精簡讀法的效果 |
 | [2026-12-12-windowless-service.md](2026-12-12-windowless-service.md) | 服務在 Windows 背景執行時跳出主控台視窗：原因、兩種啟動旗標的對照實測、PR #4 的修正與回歸測試，以及正式環境的查核 |
+| [2026-12-12-update-0.2.5.md](2026-12-12-update-0.2.5.md) | 正式環境更新到 0.2.5：依 hands-install 的步驟 pull 並重跑安裝，以及安裝回報、服務、skills 與 render 的查核 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 

@@ -60,7 +60,7 @@
 | S07 排程（2026-12-11） | Claude 桌面版本機排程；每天 02:00；前一天、所有專案；每次最多 10 個 session；衝突與過時只寫進回報 | 不需登入 CLI。App 要開著、電腦要醒著，錯過時下次開 App 補跑；完成時用 App 的桌面通知。排程 `hands-nightly-batch` 已建立，手動執行一次通過（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） |
 | 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新；PR #2 已合併（`d6dba46`） |
 | S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。當時正式安裝維持 PR #1 的版本（程式相同，只差文件與 batch-distill 一行說明）；之後的安裝狀態見「下一步」3 |
-| 0.2.5 交付（2026-12-12） | 推送、開 PR 合併，並更新正式安裝 | 內容是 R18 修正，以及 PR #4 的回歸測試與文件；合併與安裝的結果見「下一步」3–4 |
+| 0.2.5 交付（2026-12-12） | 推送、開 PR 合併，並更新正式安裝 | 內容是 R18 修正，以及 PR #4 的回歸測試與文件。以 PR #5 合併（`46bb64a`），正式環境同日更新到 0.2.5（[evidence](docs/dev/evidence/2026-12-12-update-0.2.5.md)） |
 
 ## 目前失敗與風險
 
@@ -79,12 +79,13 @@
 
 1. 已完成：宿主驗收四輪通過（[host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；PR #1 已合併；正式環境已安裝並完成首次同步（[real-install](docs/dev/evidence/2026-12-10-real-install.md)）；S07 排程已建立並手動執行一次（[s07](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
 2. 排程每天 02:00 自動執行（2026-12-12 已執行一次）：在 App 側邊欄的 Scheduled 查看執行紀錄與每次的回報。
-3. 已合併到 main 的兩個 PR：
+3. 已合併到 main 的 PR：
    - PR #3：S07 的操作說明與 batch-distill 頁長說明；
-   - PR #4：服務在 Windows 背景執行時不跳出主控台視窗（E58，[evidence](docs/dev/evidence/2026-12-12-windowless-service.md)）。
+   - PR #4：服務在 Windows 背景執行時不跳出主控台視窗（E58，[evidence](docs/dev/evidence/2026-12-12-windowless-service.md)）；
+   - PR #5：0.2.5，包含 R18 修正，以及 PR #4 的回歸測試與文件。
 
-   正式環境的狀態：
-   - 工具專案已 pull 到 main（`2912ece`），服務已改用 pythonw.exe 執行。
-   - skills 是在 pull 之前（12/12 19:48）安裝的，batch-distill 仍是舊的頁長說明。實際依頁尾提示翻頁，不影響運作。
-   - 下次用 hands-install 更新時一併換新；安裝程式依內容比對 skills。
-4. R18 已在 0.2.5 修正：快取轉換結果，並提供精簡讀法。使用者已同意（2026-12-12）推送、合併並更新正式安裝；正式環境更新到 0.2.5 後，夜間排程才會用到新版。
+   正式環境已在 2026-12-12 更新到 0.2.5（[evidence](docs/dev/evidence/2026-12-12-update-0.2.5.md)）：
+   - 工具專案在 main `46bb64a`。
+   - skills 已更新（batch-distill、distill、extract）。
+   - 服務以 pythonw.exe 執行，快照已同步。
+4. R18 的修正（快取轉換結果、精簡讀法）已安裝到正式環境。第一次用到它的定時執行是 2026-12-13 02:00，可以在 App 側邊欄的 Scheduled 查看那次的回報。
