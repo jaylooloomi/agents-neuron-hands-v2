@@ -30,6 +30,7 @@ const state = {
   loadingMore: false,
   firstList: true,
   fromList: false,
+  clickedCard: "",
   listScroll: 0,
 };
 
@@ -187,9 +188,12 @@ async function showDetail(id) {
   const previous = state.selected;
   const narrow = !WIDE.matches;
   state.selected = id;
+  // 「返回清單」只在這一筆是從清單卡片點進來時用 history.back()；
+  // 從相關成果的連結或網址進來的，改成直接回清單，免得退回上一筆詳情。
+  state.fromList = Boolean(id) && state.clickedCard === id;
+  state.clickedCard = "";
   markSelected(id);
   if (!id) {
-    state.fromList = false;
     setView("list");
     document.title = TITLE;
     detail.replaceChildren(renderDetailMessage(PLACEHOLDER));
@@ -287,7 +291,8 @@ function bindEvents() {
   $("more").addEventListener("click", () => loadList(true));
   $("list").addEventListener("keydown", moveCardFocus);
   $("list").addEventListener("click", (event) => {
-    if (event.target.closest("a.card")) state.fromList = true;
+    const card = event.target.closest("a.card");
+    if (card) state.clickedCard = card.dataset.id;
   });
   $("back").addEventListener("click", backToList);
   $("drawer-toggle").addEventListener("click", () => setDrawer(!drawerOpen()));
