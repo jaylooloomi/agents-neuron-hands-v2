@@ -36,7 +36,7 @@ description: hands 萃取（subagent 能力）：從指定的對話內容提取�
    - 範圍：一次性要求不寫成永久規則；明確的長期要求不必等重複；連同適用情境一起記。
    - 重複：同一事項在不同尺度或段落重述只算一筆；用途不同才拆（事件教訓 vs 衍生規範）。
    - 未來用途：對之後的工作是否有具體用途；單純進度不收。
-3. 撰寫候選：依 content-guide.md 的小節寫 content_md，保留可重做的指令、參數、順序與完成檢查；實際跑通的與未驗證的建議分開；未知寫「未知」。
+3. 撰寫候選：依 content-guide.md 的小節寫 content_md，保留可重做的指令、參數、順序與完成檢查；實際跑通的與未驗證的建議分開；未知寫「未知」。流程與經驗的候選一定要寫 `suggested_prompt`，寫法見 content-guide.md 的「建議 prompt 寫法」；偏好與規範有適合的指令時也可以寫，沒有就給 `null`。
 
 ## 輸出格式
 
@@ -56,6 +56,7 @@ description: hands 萃取（subagent 能力）：從指定的對話內容提取�
       "domain": "engineering|... 或 null",
       "content_md": "## 背景\n...",
       "applies_when": "...",
+      "suggested_prompt": "（流程與經驗必填）幫我…；偏好與規範沒有就給 null",
       "basis": "user_directive|observation|inference",
       "locator": "#12-#30",
       "evidence": ["#14 使用者：『……』（原文短引）"],

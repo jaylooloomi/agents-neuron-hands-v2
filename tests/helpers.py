@@ -32,6 +32,7 @@ def memory(**overrides: Any) -> dict[str, Any]:
         ),
         "applies_when": "Windows 主機、命令列參數含非 ASCII 文字時。",
         "basis": "observation",
+        "suggested_prompt": "照這筆成果的具體做法逐步執行，每一步完成後確認結果，最後回報做了哪些事。",
         "sources": [source()],
     }
     payload.update(overrides)

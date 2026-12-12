@@ -91,6 +91,7 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 
 - 每筆新增／更新一個請求，`request_id` 依 content-guide.md 規則產生；同一請求重送沿用同一 ID 與內容。請求用 Write 寫檔、`--file` 送出（見「呼叫 hands」）。
 - 新增請求要帶 `sources`：`[{"agent_tool": "claude-code", "session_id": "<步驟 1 取得>", "session_title": "<標題>", "locator": "<支持此成果的位置>"}]`。
+- 流程與經驗的新增請求一定要帶 `suggested_prompt`，缺了會回 `invalid_input`。萃取沒寫、或分類標了 `needs_prompt` 時，依 content-guide.md 的「建議 prompt 寫法」補上再送。更新既有的流程或經驗、而它還沒有 prompt 時，順便在 `changes` 補上。
 - 依回應處理：
 
 | 回應 | 處理 |
@@ -106,7 +107,7 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 
 ### 6. 讀回核對
 
-對保存成功的 id 用 get（purpose=maintenance）讀回，核對標題、摘要、正文重點、來源 session_id 與版次。
+對保存成功的 id 用 get（purpose=maintenance）讀回，核對標題、摘要、正文重點、建議 prompt、來源 session_id 與版次。
 
 ### 7. 回報（繁體中文，簡潔）
 

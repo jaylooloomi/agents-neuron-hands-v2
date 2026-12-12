@@ -21,6 +21,7 @@ LIMITS = {
     "summary": 1000,
     "content_md": 100_000,
     "applies_when": 4000,
+    "suggested_prompt": 2000,
     "change_reason": 2000,
     "keyword": 100,
     "keywords": 30,
@@ -65,8 +66,11 @@ MEMORY_FIELDS = (
     "applies_when",
     "basis",
     "verification_status",
+    "suggested_prompt",
 )
 UPDATABLE_FIELDS = MEMORY_FIELDS + ("status",)
+# 新增（含整併）時必須附建議 prompt 的類型（使用者決定，2026-12-12；E60）。
+PROMPT_REQUIRED_KINDS = ("procedure", "experience")
 
 
 class Collector:
@@ -214,6 +218,14 @@ def memory_fields(data: Any, *, partial: bool, where: str = "") -> dict[str, Any
         out["verification_status"] = _enum(c, data, "verification_status", VERIFICATION_STATUSES, required=True)
     elif required:
         out["verification_status"] = "unverified"
+    if "suggested_prompt" in data and data["suggested_prompt"] is not None:
+        out["suggested_prompt"] = _text(c, data, "suggested_prompt", required=True)
+    elif partial and "suggested_prompt" in data:
+        c.add("suggested_prompt", "修改不能清空建議 prompt；要修改就給新的內容")
+    elif required:
+        out["suggested_prompt"] = None
+        if out.get("kind") in PROMPT_REQUIRED_KINDS:
+            c.add("suggested_prompt", "新增流程或經驗時必填：遇到相同情況時，可以直接交給 AI Agent 的一段指令")
     if partial and "status" in data:
         out["status"] = _enum(c, data, "status", STATUSES, required=True)
     c.raise_if_any("成果欄位無效")

@@ -2,7 +2,7 @@
 
 做法（工程決定，見 docs/dev/engineering-decisions.md）：
 - 查詢先做 NFKC＋casefold，拆成英數詞與中日韓連續字串；三字以上的中文詞另取雙字片段作模糊比對。
-- 每個詞在標題、關鍵字、摘要、適用條件、正文中以子字串比對並加權；關鍵字不是唯一入口。
+- 每個詞在標題、關鍵字、摘要、適用條件、正文、建議 prompt 中以子字串比對並加權；關鍵字不是唯一入口。
 - 若成果的關鍵字（例如 "database is locked"）整段出現在查詢裡（例如貼上整段錯誤訊息），額外加分。
 - 依分數、使用次數、更新時間排序。資料量小（個人成果數千筆內）直接在記憶體掃描；
   若日後超出效能需求，再以 SQLite FTS5 trigram 做候選篩選。
@@ -35,6 +35,7 @@ FIELD_WEIGHTS = (
     ("summary", 3.0),
     ("applies_when", 2.0),
     ("content", 1.0),
+    ("suggested_prompt", 1.0),
 )
 SOFT_FACTOR = 0.25
 PHRASE_BONUS = 6.0
@@ -111,6 +112,7 @@ def build_doc(record: dict) -> SearchDoc:
             "summary": fold(record["summary"]),
             "applies_when": fold(record["applies_when"]),
             "content": fold(record["content_md"]),
+            "suggested_prompt": fold(record.get("suggested_prompt") or ""),
         },
         keywords_folded=tuple(" ".join(fold(k).split()) for k in keywords),
     )

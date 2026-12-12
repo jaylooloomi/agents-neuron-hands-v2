@@ -1,6 +1,6 @@
 ---
 name: hands-organize
-description: hands 內容整理（主 Agent）：整理已保存的經驗、習慣、規範與流程（不重新讀對話）：找出重複並整併、補充或修正、標記過時（停用並寫明依據），保留來源與版本，不刪除資料。使用者說「整理 hands 的成果」「合併重複的經驗」「檢查哪些流程過時了」時使用，也可由預先定義的排程觸發。Use when the user asks to organize, deduplicate, merge or review stale hands memories.
+description: hands 內容整理（主 Agent）：整理已保存的經驗、習慣、規範與流程（不重新讀對話）：找出重複並整併、補充或修正、標記過時（停用並寫明依據），保留來源與版本，不刪除資料。使用者說「整理 hands 的成果」「合併重複的經驗」「檢查哪些流程過時了」「幫舊的流程和經驗補建議 prompt」時使用，也可由預先定義的排程觸發。Use when the user asks to organize, deduplicate, merge or review stale hands memories, or to backfill suggested prompts.
 ---
 
 # hands 內容整理：去重、整併、補充、過時標記
@@ -27,7 +27,7 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 ```json
 {
   "request_id": "organize-merge-<日期>-01",
-  "memory": {"title": "...", "summary": "...", "keywords": ["..."], "kind": "...", "domain": "...", "content_md": "...", "applies_when": "...", "basis": "..."},
+  "memory": {"title": "...", "summary": "...", "keywords": ["..."], "kind": "...", "domain": "...", "content_md": "...", "applies_when": "...", "basis": "...", "suggested_prompt": "..."},
   "replaces": [{"id": "<原成果 1>", "expected_revision": 2}, {"id": "<原成果 2>", "expected_revision": 1}],
   "change_reason": "兩筆描述同一做法，整併並保留各自的條件"
 }
@@ -42,7 +42,7 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
      - 必要時先 PATCH 補充那一筆，帶上被涵蓋那筆的 `sources`，並加 `relations: [{"type": "derived_from", "to": "<被涵蓋的 id>"}]`；
      - 再把其他筆 PATCH 為停用，原因寫「已由 <id> 涵蓋」。
 
-     兩筆各有對方沒有的有效內容時，才用 merge 寫成新的一筆。
+     兩筆各有對方沒有的有效內容時，才用 merge 寫成新的一筆。整併成流程或經驗時，`memory` 必須帶合併後的 `suggested_prompt`。
    - **補充／修正**：PATCH，寫明依據。
    - **過時**：必須有具體依據（被較新的成果取代、使用者表示不再適用、內容所依賴的工具或流程已明確改變）才 PATCH 為停用，原因寫「過時：<依據>」。很久沒使用（use_count 低）只是檢查訊號，不能單獨作為停用理由。
    - **並存**：適用情境不同的做法保留，必要時在 applies_when 補清楚差異。
@@ -50,6 +50,16 @@ description: hands 內容整理（主 Agent）：整理已保存的經驗、習�
 4. 每個變更用新的 request_id；`expected_revision` 用剛讀到的版次。遇到 `version_conflict` 就重讀再判斷。
 5. 回報：整併（新 id ← 原 id）、補充／修正、停用（含原因）、並存未動、未解衝突、失敗項目；同步狀態用 `{{HANDS_CLI}} call GET v1/sync --param wait=20` 查，本機保存與遠端同步分開說。
 
+## 補建議 prompt
+
+使用者要求幫舊成果補建議 prompt（例如「幫舊的流程和經驗補建議 prompt」）時：
+
+1. 找出缺 prompt 的成果：依類型逐頁列出啟用中的成果（`{"kind": "procedure", "limit": 50, "offset": 0}`，experience 同樣做），再用 get（maintenance）讀全文；`suggested_prompt` 為 `null` 的就是要補的。
+2. 依全文與 content-guide.md 的「建議 prompt 寫法」寫 prompt；正文沒有支持的步驟不寫。正文不足以寫出可以照做的指令時，不補，列入回報。
+3. 先挑 3 筆，把標題與寫好的 prompt 給使用者看，等使用者同意寫法再繼續。使用者要求改寫法時，照新寫法重寫這 3 筆再確認。
+4. 逐筆 PATCH：`changes` 只放 `suggested_prompt`，`change_reason` 寫「補建議 prompt：依全文整理」；不改其他欄位、依據與驗證狀態。每筆用新的 request_id，`expected_revision` 用剛讀到的版次。
+5. 回報：補了幾筆、哪些沒補與原因、失敗項目；同步狀態照上面的方式查。
+
 ## 無人值守（排程觸發）時
 
-只執行依據明確的整併與補充；過時判斷與衝突一律只列入回報、不修改，等使用者確認。整理結果寫成摘要，供使用者之後查看。
+只執行依據明確的整併與補充；過時判斷與衝突一律只列入回報、不修改，等使用者確認。整理結果寫成摘要，供使用者之後查看。補建議 prompt 要先經使用者確認寫法，無人值守時不做。

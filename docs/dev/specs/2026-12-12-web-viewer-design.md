@@ -25,7 +25,7 @@
 
 畫面文字用繁體中文。時間一律以本機時間顯示絕對日期與時刻，例如 2026-12-12 21:05。
 
-1. **頂部**：工具版本、成果數（啟用／停用）、資料版本、同步狀態。
+1. **頂部**：工具版本、成果數（啟用／停用）、資料版本、同步狀態。（0.3.0 起只顯示成果數，見[建議 prompt 設計](2026-12-12-suggested-prompt-design.md)。）
 2. **統計**：
    - 列出四種類型與各領域的數量。
    - 點類型或領域就套用篩選，再點一次取消。
@@ -71,7 +71,7 @@ content_md 以簡單的 Markdown 排版。
 
 | 用途 | 請求 |
 |---|---|
-| 頂部狀態 | `GET /v1/health`；`GET /v1/overview?include_disabled=true`（取 by_status） |
+| 頂部狀態 | `GET /v1/health`；`GET /v1/overview?include_disabled=true`（取 by_status）。0.3.0 起不再呼叫 health |
 | 統計 | `GET /v1/overview?include_disabled=<是否勾選包含停用>` |
 | 清單 | `GET /v1/find?q=&kind=&domain=&include_disabled=&limit=50&offset=` |
 | 詳情 | `POST /v1/get`，內容 `{"ids": [id], "purpose": "maintenance"}`；`GET /v1/memories/{id}/revisions` |
