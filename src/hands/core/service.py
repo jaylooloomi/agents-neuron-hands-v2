@@ -996,7 +996,9 @@ class HandsCore:
         if not isinstance(payload, dict):
             raise InvalidInput("請求內容必須是 JSON 物件")
         c = validate.Collector()
-        validate.reject_unknown(c, payload, ("query", "kind", "domain", "limit", "offset", "include_disabled"))
+        validate.reject_unknown(
+            c, payload, ("query", "kind", "domain", "domain_unassigned", "limit", "offset", "include_disabled")
+        )
         c.raise_if_any("查找條件無效")
         query = validate.query_text(payload.get("query"))
         kind = payload.get("kind")
@@ -1005,27 +1007,47 @@ class HandsCore:
         limit = validate.positive_int(payload.get("limit", 10), field="limit", minimum=1, maximum=50)
         offset = validate.positive_int(payload.get("offset", 0), field="offset", minimum=0)
         include_disabled = validate.boolean(payload.get("include_disabled"), field="include_disabled", default=False)
+        unassigned = validate.boolean(payload.get("domain_unassigned"), field="domain_unassigned", default=False)
         domain_id = None
         domain_value = payload.get("domain")
         if domain_value is not None:
+            if unassigned:
+                raise InvalidInput(
+                    "domain 與 domain_unassigned 不能同時使用",
+                    details=[{"field": "domain_unassigned", "message": "不能與 domain 同時使用"}],
+                )
             if not isinstance(domain_value, str) or not domain_value.strip():
                 raise InvalidInput("domain 必須是領域代碼或名稱", details=[{"field": "domain", "message": "格式無效"}])
             with closing(self.connect()) as conn:
                 domain_id = self._resolve_domain(conn, domain_value.strip(), for_write=False)
-        key = ("find", search.analyze(query).phrase if query else "", kind, domain_id, include_disabled)
+        phrase = search.analyze(query).phrase if query else ""
         generation = self.cache.generation()
         views, docs = self._corpus()
-        ranked = self.cache.get_search(key)
-        if ranked is None:
-            filtered = [
-                doc
-                for doc in docs
-                if (include_disabled or doc.status == "active")
-                and (kind is None or doc.kind == kind)
-                and (domain_id is None or doc.domain_id == domain_id)
-            ]
-            ranked = search.rank(filtered, query)
-            self.cache.put_search(key, ranked, generation)
+
+        def ranked_for(kind_filter: str | None) -> list:
+            key = ("find", phrase, kind_filter, domain_id, unassigned, include_disabled)
+            ranked = self.cache.get_search(key)
+            if ranked is None:
+                filtered = [
+                    doc
+                    for doc in docs
+                    if (include_disabled or doc.status == "active")
+                    and (kind_filter is None or doc.kind == kind_filter)
+                    and (domain_id is None or doc.domain_id == domain_id)
+                    and (not unassigned or doc.domain_id is None)
+                ]
+                ranked = search.rank(filtered, query)
+                self.cache.put_search(key, ranked, generation)
+            return ranked
+
+        ranked = ranked_for(kind)
+        # 各類型數量：同樣的關鍵字、領域與停用條件，但不套用類型，讓畫面顯示「改選別的類型會有幾筆」（E61）。
+        every_kind = ranked if kind is None else ranked_for(None)
+        kind_counts = {name: 0 for name in KINDS}
+        for memory_id, _ in every_kind:
+            view = views.get(memory_id)
+            if view is not None:
+                kind_counts[view["kind"]] += 1
         total = len(ranked)
         page = ranked[offset : offset + limit]
         items = [dict(views[memory_id], score=score) for memory_id, score in page if memory_id in views]
@@ -1033,12 +1055,14 @@ class HandsCore:
             "query": query,
             "kind": kind,
             "domain": domain_id,
+            "domain_unassigned": unassigned,
             "include_disabled": include_disabled,
             "total": total,
             "offset": offset,
             "limit": limit,
             "next_offset": offset + limit if offset + limit < total else None,
             "no_match": total == 0,
+            "kind_counts": kind_counts,
             "items": items,
         }
 

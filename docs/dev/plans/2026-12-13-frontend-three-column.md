@@ -25,7 +25,7 @@
 - **環境**：
   - Bash 是 Git Bash，先設 `export PYTHONIOENCODING=utf-8`。
   - 檔案一律用 UTF-8 與 LF。
-- **測試指令**：`.venv/Scripts/python.exe -m pytest -q`，全部跑完約 90 秒。
+- **測試指令**：`.venv/Scripts/python.exe -m pytest -q`，全部跑完約 5 分鐘；任務中先跑相關的測試檔，提交前再跑全部。
 - **repo 是公開的**：
   - 提交前用本機的私人詞清單掃描新增的行。
   - 新增的行不得出現成果標題或內容。

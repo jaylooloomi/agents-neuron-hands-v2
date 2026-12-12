@@ -148,8 +148,14 @@ def create_app(
         limit: int = 10,
         offset: int = 0,
         include_disabled: bool = False,
+        domain_unassigned: bool = False,
     ) -> dict[str, Any]:
-        payload: dict[str, Any] = {"limit": limit, "offset": offset, "include_disabled": include_disabled}
+        payload: dict[str, Any] = {
+            "limit": limit,
+            "offset": offset,
+            "include_disabled": include_disabled,
+            "domain_unassigned": domain_unassigned,
+        }
         if q is not None:
             payload["query"] = q
         if kind is not None:
