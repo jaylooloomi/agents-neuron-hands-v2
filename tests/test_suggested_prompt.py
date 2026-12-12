@@ -201,3 +201,38 @@ def test_search_matches_words_in_the_prompt(core):
     hit = core.create(memory(suggested_prompt="幫我用 shellcheck 檢查〔腳本檔〕，把警告逐條列出，不要自動修改。"))["id"]
     core.create(memory(applies_when="沒有提到檢查工具的情境。"))
     assert [item["id"] for item in core.find({"query": "shellcheck"})["items"]] == [hit]
+
+
+# ---------------------------------------------------------------------- API
+
+
+@pytest.fixture
+def client(core):
+    with TestClient(create_app(core), base_url="http://127.0.0.1") as test_client:
+        yield test_client
+
+
+def send(client, method, url, payload):
+    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    return client.request(method, url, content=body, headers={"Content-Type": "application/json"})
+
+
+def test_prompt_round_trip_over_http(client):
+    created = send(client, "POST", "/v1/memories", memory())
+    assert created.status_code == 201
+    mid = created.json()["id"]
+    patched = send(
+        client,
+        "PATCH",
+        f"/v1/memories/{mid}",
+        {"request_id": rid(), "expected_revision": 1, "changes": {"suggested_prompt": PROMPT}, "change_reason": "改 prompt"},
+    )
+    assert patched.status_code == 200 and patched.json()["changed_fields"] == ["suggested_prompt"]
+    item = send(client, "POST", "/v1/get", {"ids": [mid], "purpose": "maintenance"}).json()["items"][0]
+    assert item["suggested_prompt"] == PROMPT
+    assert client.get(f"/v1/memories/{mid}/revisions/1").json()["content"]["suggested_prompt"] == memory()["suggested_prompt"]
+    payload = memory(applies_when="其他情境。")
+    payload.pop("suggested_prompt")
+    missing = send(client, "POST", "/v1/memories", payload)
+    assert missing.status_code == 400
+    assert "suggested_prompt" in {d["field"] for d in missing.json()["error"]["details"]}
