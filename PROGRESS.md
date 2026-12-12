@@ -3,13 +3,13 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E54）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E55）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
-- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）。
+- 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。PR #1 已於 2026-12-10 合併（merge commit `bfa8d20`）；PR #2（文件：正式環境安裝與 S07 的證據）已於 2026-12-11 合併（merge commit `d6dba46`）；PR #3（S07 操作說明、batch-distill 頁長說明、第一次定時執行的證據）於 2026-12-12 合併。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 123 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54）。
 - 工具版本：0.2.4（schema 2，API v1）。
-- 最後更新：2026-12-11。
+- 最後更新：2026-12-12。
 
 ## 交付對照（S01–S09）
 
@@ -31,7 +31,7 @@
 | S04 | 工作完成、對話結束、壓縮前自動觸發 | 後續 | — | 起步維持手動，不接 hooks | — |
 | S05 | 依任務名稱漸進式載入：摘要 → 選擇 → 全文；手動 load skill | 第一階段（手動） | skill load；find／get | test_search.py、test_core_read.py。宿主驗收第一輪通過：find 後以 purpose=task 讀全文（use_count 0 → 1）、無關任務直接回報查無 | ✅ |
 | S06 | 異常如實回報、有限重試；人工查來源、修正、停用、單筆還原，保留版本 | 後續 | core revisions／restore；API；skill adjust | test_followups.py；隔離環境 CLI 實測：歷史、修正、還原到第 1 版、還原後來源回到該版。宿主驗收：第一輪 hands-adjust 查來源與歷史、還原到第 1 版得到第 3 版；第二輪整理時停用一筆並寫明原因 | ✅ |
-| S07 | 夜間排程啟動宿主 Agent 執行批次沉澱或整理 | 後續 | 宿主排程（Claude 桌面版本機排程）；skill batch-distill 的無人值守規則 | 使用者決定（2026-12-11）：桌面版排程 `hands-nightly-batch`，每天 02:00，處理前一天所有專案，每次最多 10 個 session。建立後用「立即執行」觸發一次：4 個 session 完成、1 個略過，新增 133 筆、更新 6 筆，沒有失敗或未解衝突，快照已推送到私有遠端；開發 session 另外核對了批次、來源、版本與遠端快照（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） | ✅ |
+| S07 | 夜間排程啟動宿主 Agent 執行批次沉澱或整理 | 後續 | 宿主排程（Claude 桌面版本機排程）；skill batch-distill 的無人值守規則 | 使用者決定（2026-12-11）：桌面版排程 `hands-nightly-batch`，每天 02:00，處理前一天所有專案，每次最多 10 個 session。建立後用「立即執行」觸發一次：4 個 session 完成、1 個略過，新增 133 筆、更新 6 筆，沒有失敗或未解衝突，快照已推送到私有遠端；開發 session 另外核對了批次、來源、版本與遠端快照。2026-12-12 02:04 排程第一次自動執行，處理 1 個 session、新增 19 筆（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） | ✅ |
 | S08 | 批次沉澱：日期、專案或多 session；逐 session 進度、中斷接續、避免重複 | 後續 | cli sessions list／render；batch API；skill batch-distill | test_followups.py；隔離環境 CLI 實測：建立批次、done／failed、接續、新批次自動略過已處理 session。宿主驗收第二輪通過：依日期與專案列出、建立批次、指定 session 標為 skipped、中斷後從 open 批次接續、完成後批次 completed（實際萃取多個 session 只在 CLI 實測） | ✅ |
 | S09 | 整理已保存成果：去重、補充、合併、修正、過時標記，保留來源與版本 | 後續 | merge API；skill organize | test_followups.py（原子性、失敗不寫入）；隔離環境 CLI 實測整併。宿主驗收第二輪通過補充＋停用、修正與並存；第三輪通過 merge：互補的兩筆整併成一筆，derived_from、來源、停用原因與版本都正確 | ✅ |
 
@@ -45,10 +45,10 @@
 | 4 | 繁中與英文錯誤訊息搜尋；關鍵字非唯一入口；更新後無過時快取；計次正確不灌高 | test_search.py、test_cache.py、test_core_read.py | ✅ |
 | 5 | 版本衝突、無效輸入、失敗交易、並行寫入、重試邊界；重送持久化與重啟 | test_core_write.py、test_concurrency.py（多執行緒＋多程序）、test_followups.py | ✅ |
 | 6 | 隔離 Git 遠端驗證快照、manifest、還原、補推；push 失敗不撤銷保存 | test_sync.py 11 項；隔離環境快照還原與 manifest 核對 | ✅ |
-| 7 | 後續已確認能力按階段補齊真實驗收 | S06、S08、S09（含 merge）已在宿主驗收通過。S07：桌面版排程已建立；依使用者決定，以手動觸發一次當驗收，實際沉澱前一天的真實對話並同步到私有遠端（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）。定時觸發首次在 2026-12-12 02:00 | ✅ |
+| 7 | 後續已確認能力按階段補齊真實驗收 | S06、S08、S09（含 merge）已在宿主驗收通過。S07：桌面版排程已建立；依使用者決定，以手動觸發一次當驗收，實際沉澱前一天的真實對話並同步到私有遠端（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）；2026-12-12 02:04 已依排程自動執行一次 | ✅ |
 | 8 | 可安裝的程式與 skills、測試結果、操作說明、與程式一致的規格、風險清單 | 分支內容；[api-contract](docs/dev/api-contract.md)；[operations](docs/operations.md)；[risks](docs/dev/risks.md)；[evidence](docs/dev/evidence/README.md) | ✅ |
 
-## 使用者決定（2026-12-10、2026-12-11）
+## 使用者決定（2026-12-10 至 2026-12-12）
 
 | 事項 | 決定 | 說明 |
 |---|---|---|
@@ -58,18 +58,21 @@
 | 正式環境安裝 | 宿主驗收通過後再裝 | 已在 PR 合併後照 INSTALL.md 安裝：工具專案與資料專案在 D:/git、skills 在 ~/.claude/skills，初始快照已推送到私有的 hands-memory-v2 遠端（[real-install](docs/dev/evidence/2026-12-10-real-install.md)） |
 | 與 ClaudeX 的觸發重疊（R2） | 維持已確認的 S02 範例文字 | 保留「用 hands …」或 `/hands-distill` 的提示（安裝回報、README、operations）；宿主驗收時觀察實際觸發 |
 | S07 排程（2026-12-11） | Claude 桌面版本機排程；每天 02:00；前一天、所有專案；每次最多 10 個 session；衝突與過時只寫進回報 | 不需登入 CLI。App 要開著、電腦要醒著，錯過時下次開 App 補跑；完成時用 App 的桌面通知。排程 `hands-nightly-batch` 已建立，手動執行一次通過（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)） |
-| 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新 |
+| 文件 PR（2026-12-11） | 開 PR，由開發 Agent 合併 | 只含 PROGRESS 與 evidence 的更新；PR #2 已合併（`d6dba46`） |
+| S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。正式安裝的工具專案仍是 PR #1 的版本：程式相同，只差文件與 batch-distill 一行說明，不影響運作 |
 
 ## 目前失敗與風險
 
 - 沒有失敗的測試。
 - S07 首次執行的用量：輸出約 43 萬 tokens、快取讀取約 5,000 萬 tokens（4 個 session、約 1.08 萬筆紀錄，全部用 Opus 5.5）。用量隨前一天的對話量增加，上限是每次 10 個 session（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
-- 推送到遠端的快照比批次的最後一筆進度早 7 秒：批次進度屬於運作表（R5），要等下一次成果變更才會進入遠端快照。成果本身一致，只影響從遠端還原後接續該批次的情況。
+- 推送到遠端的快照，常比批次的最後一筆進度早一步：批次進度屬於運作表（R5），要等下一次成果變更才會進入遠端快照。兩次執行都觀察到，下一次執行時都已補上。成果本身一致，只影響從遠端還原後接續該批次的情況。
+- 超大對話紀錄逐頁讀取太慢（R18）：render 每讀一頁都從頭解析整個紀錄檔，1.97 GB 的紀錄讀一頁要 11.8 秒。2026-12-12 的定時執行因此改用自己的讀法，覆蓋範圍如實寫在批次結果。
 - Starlette 提示 TestClient 改用 httpx2 的棄用警告，不影響功能。
-- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R17）。
+- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R18）。
 
 ## 下一步
 
 1. 已完成：宿主驗收四輪通過（[host-acceptance](docs/dev/evidence/2026-12-10-host-acceptance.md)）；PR #1 已合併；正式環境已安裝並完成首次同步（[real-install](docs/dev/evidence/2026-12-10-real-install.md)）；S07 排程已建立並手動執行一次（[s07](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
-2. 2026-12-12 02:00 起，排程每天自動執行：在 App 側邊欄的 Scheduled 查看執行紀錄與每次的回報。
-3. 待使用者決定是否推送並合併：S07 的操作說明（README、operations.md 的建議設定、R13、E55），以及 hands-batch-distill 一處頁長說明的修正（仍寫「一頁 25000 字」，實際上限是 24000 位元組）。
+2. 排程每天 02:00 自動執行（2026-12-12 已執行一次）：在 App 側邊欄的 Scheduled 查看執行紀錄與每次的回報。
+3. S07 的操作說明與 batch-distill 頁長說明的修正，已用 PR #3 合併。正式安裝的工具專案仍是 PR #1 的版本，只差文件與這一行 skill 說明，不影響運作；下次用 hands-install 更新即可換新（安裝程式依內容比對 skills，版本維持 0.2.4）。
+4. 處理 R18：render 依 fingerprint 快取轉換結果，並提供只讀對話文字的精簡讀法。

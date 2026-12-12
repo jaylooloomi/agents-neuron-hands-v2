@@ -43,7 +43,7 @@ python D:/git/agents-neuron-hands-v2/scripts/bootstrap.py
 | 整理已保存成果：找出重複並整併、補充修正、有依據的過時標記（不刪資料） | `/hands-organize` |
 | 檢查狀態、更新 hands、處理同步問題 | `/hands-install` |
 
-夜間排程（S07）尚未啟用：需要先決定排程工具、時間、範圍與預算，範本見 operations.md。
+夜間排程（S07）：hands 不會自己建立排程。可用 Claude 桌面版的本機排程（或 Windows 工作排程器）定時執行 hands-batch-distill，建議設定見 operations.md。
 
 ## 運作方式
 
