@@ -10,7 +10,7 @@
 
 例外：宿主驗收在使用者的 Claude 桌面 app 進行，CLAUDE_CONFIG_DIR 無法隔離。改用專案層 skills 指向隔離的 HANDS_HOME，並用專案設定擋住 ClaudeX 的寫入工具（見 host-acceptance）。
 
-正式環境安裝（real-install）與 S07 是在使用者的實際環境執行，使用正式資料遠端與 `~/.claude/skills`。S07 依使用者決定沉澱真實對話，所以證據只記數量與識別碼，不記對話內容與成果標題。
+正式環境安裝（real-install）與 S07 是在使用者的實際環境執行，使用正式資料遠端與 `~/.claude/skills`。S07 依使用者決定沉澱真實對話，所以證據只記數量與識別碼，不記對話內容與成果標題。網頁畫面的瀏覽器實測依使用者同意，用正式工作庫的唯讀快照（隔離的 HANDS_HOME、另一個埠、關閉同步），證據只記數量與查詢用的關鍵字，不記成果標題或內容。
 
 指令透過 Git Bash 執行，這是 Windows 上 Claude Code Bash 工具使用的 shell。
 
@@ -22,9 +22,10 @@
 | [2026-12-12-render-large-session.md](2026-12-12-render-large-session.md) | R18 修正（0.2.5）：在 1.97 GB 的真實紀錄上比較 0.2.4 與 0.2.5 的讀取時間；render 快取、同一輪翻頁沿用同一份轉換、精簡讀法的效果 |
 | [2026-12-12-windowless-service.md](2026-12-12-windowless-service.md) | 服務在 Windows 背景執行時跳出主控台視窗：原因、兩種啟動旗標的對照實測、PR #4 的修正與回歸測試，以及正式環境的查核 |
 | [2026-12-12-update-0.2.5.md](2026-12-12-update-0.2.5.md) | 正式環境更新到 0.2.5：依 hands-install 的步驟 pull 並重跑安裝，以及安裝回報、服務、skills 與 render 的查核 |
+| [2026-12-12-web-viewer.md](2026-12-12-web-viewer.md) | 網頁畫面（0.2.6）：打包檢查，以及用正式工作庫的唯讀快照在隔離環境做的瀏覽器實測 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
-自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 135 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58）。
+自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 150 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 15 項，見 E59）。
 
 宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-acceptance，其中也寫明這次驗收方式本身的界線。
