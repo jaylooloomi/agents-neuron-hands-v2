@@ -3,7 +3,7 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E59）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E60）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。已合併到 main 的 PR（日期，merge commit）：
@@ -15,9 +15,9 @@
   - PR #6（2026-12-12，`f0d8cf0`）：文件，正式環境更新到 0.2.5 的結果與證據。
   - PR #7（2026-12-12，`d613129`）：文件，PROGRESS 開頭的分支說明補上 PR #4–#6。
   - PR #8（2026-12-12，`19a75d5`）：0.2.6，唯讀網頁畫面（`hands ui`）。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 150 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 15 項，見 E59）。
-- 工具版本：0.2.6（schema 2，API v1）。正式環境已在 2026-12-12 更新到 0.2.6，見「下一步」5。
-- 最後更新：2026-12-12。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 167 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 17 項，見 E59、E60；建議 prompt 測試 15 項，見 E60）。
+- 工具版本：0.3.0（schema 3，API v1），在 `feature/hands-v2`，還沒推送。正式環境仍是 0.2.6（2026-12-12 更新），見「下一步」5、6。
+- 最後更新：2026-12-13。
 
 ## 交付對照（S01–S09）
 
@@ -70,6 +70,7 @@
 | S07 操作說明與 skill 修正（2026-12-12） | 推送並合併；正式安裝先不更新 | 以 PR #3 合併。當時正式安裝維持 PR #1 的版本（程式相同，只差文件與 batch-distill 一行說明）；之後的安裝狀態見「下一步」3 |
 | 0.2.5 交付（2026-12-12） | 推送、開 PR 合併，並更新正式安裝 | 內容是 R18 修正，以及 PR #4 的回歸測試與文件。以 PR #5 合併（`46bb64a`），正式環境同日更新到 0.2.5（[evidence](docs/dev/evidence/2026-12-12-update-0.2.5.md)） |
 | 網頁畫面（2026-12-12） | 做一個簡單的唯讀網頁畫面，快速看到沉澱了哪些成果；只看成果，不含批次紀錄 | 由 hands 服務提供，用 `hands ui` 開啟（E59，[設計](docs/dev/specs/2026-12-12-web-viewer-design.md)）。使用者同意推送、合併並更新正式安裝；以 PR #8 合併（`19a75d5`），正式環境同日更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)） |
+| 建議 prompt（2026-12-12） | 流程與經驗多一個「建議 prompt」欄位，新增時必填，遇到相同情況時讓 AI Agent 直接參考；網頁畫面只顯示 SQLite 裡的資料，頂部只留成果筆數；版面小改，清單與篩選維持現狀 | 0.3.0，E60，[設計](docs/dev/specs/2026-12-12-suggested-prompt-design.md)。skills 不在 SQLite，所以畫面不顯示。已在 `feature/hands-v2` 實作，通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）；推送、合併與更新正式安裝要等使用者同意 |
 
 ## 目前失敗與風險
 
@@ -82,7 +83,7 @@
   - 這是規格要求的狀態，不是缺陷。依 [Schema 規劃](docs/Schema規劃.md)，「已驗證」的判準不由 AI 自動升格，要由使用者在實際用過後，用 hands-adjust 標記。
   - §6 的完成條件驗證的是工具本身的行為，不要求每筆成果都已驗證。
   - 標記方式：只有使用者明確表示已在實際使用中驗證，hands-adjust 才把成果改為 verified（見 skills/mainagent/adjust 的「標記驗證」）。值域檢查見 test_core_write.py。
-- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R18）。
+- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R20）。
 
 ## 下一步
 
@@ -99,3 +100,7 @@
    - 服務以 pythonw.exe 執行，快照已同步。
 4. R18 的修正（快取轉換結果、精簡讀法）已安裝到正式環境。第一次用到它的定時執行是 2026-12-13 02:00，可以在 App 側邊欄的 Scheduled 查看那次的回報。
 5. 網頁畫面（0.2.6，E59）已以 PR #8 合併到 main（`19a75d5`），並通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-12-web-viewer.md)）。正式環境已在 2026-12-12 更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)）：說「打開 hands 畫面」或執行 `hands ui`，就會打開畫面。已在新的對話驗證：說這句話會叫用 hands-load，並用預設瀏覽器打開畫面。
+6. 建議 prompt（0.3.0，E60）：程式、skills 與文件已在 `feature/hands-v2` 提交，167 項測試通過，遷移演練與瀏覽器實測也通過（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）。還沒推送。接下來：
+   - 使用者同意後，推送、開 PR 合併，並更新正式安裝。服務第一次以 0.3.0 啟動時，會先備份資料庫再升到第 3 版；升級後，0.2.x 不能再開這個資料庫（R20）。
+   - 更新後，在宿主驗證沉澱時寫 prompt、載入時先列出 prompt。更新後的定時執行也會照新規則沉澱。
+   - 既有的 111 筆流程與經驗還沒有建議 prompt。要不要用 hands-organize 補，先給使用者看 3 筆樣本再決定。
