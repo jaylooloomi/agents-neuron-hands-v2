@@ -1,4 +1,4 @@
-// hands 成果瀏覽：唯讀網頁畫面（E59）。
+// hands 成果瀏覽：唯讀網頁畫面（E59）；頂部只顯示 SQLite 的成果筆數，詳情顯示建議 prompt（E60）。
 // 只呼叫既有的 v1 讀取 API；讀全文用維護讀取（maintenance），不計任務使用次數。
 // 所有資料都用 textContent 或文字節點顯示，不把資料當 HTML 解析。
 "use strict";
@@ -9,14 +9,6 @@
   const BASIS_LABELS = { user_directive: "使用者要求", observation: "實際觀察", inference: "AI 推論" };
   const VERIFICATION_LABELS = { unverified: "未驗證", verified: "已驗證", disputed: "有爭議" };
   const STATUS_LABELS = { active: "啟用", disabled: "停用" };
-  const SYNC_LABELS = {
-    synced: "已同步",
-    running: "同步中",
-    scheduled: "等待同步",
-    behind: "尚未同步最新資料",
-    pending_push: "待補推",
-    snapshot_failed: "快照失敗",
-  };
   const FIELD_LABELS = {
     title: "標題",
     summary: "摘要",
@@ -27,9 +19,11 @@
     applies_when: "適用情境",
     basis: "依據",
     verification_status: "驗證狀態",
+    suggested_prompt: "建議 prompt",
     status: "狀態",
   };
   const PLACEHOLDER = "點一筆成果，查看全文、來源與版本歷史。";
+  const PROMPT_KINDS = ["procedure", "experience"];
   const NARROW = window.matchMedia("(max-width: 899px)");
 
   const $ = (id) => document.getElementById(id);
@@ -133,16 +127,9 @@
 
   // ---------------------------------------------------------------- 頂部與統計
 
-  function renderStatus(health, overview) {
+  function renderStatus(overview) {
     const counts = overview.by_status || {};
-    const sync = health.sync || {};
-    const syncText = sync.enabled === false ? "未啟用" : label(SYNC_LABELS, sync.state);
-    $("status").textContent = [
-      `工具 ${health.version}`,
-      `成果 ${counts.active ?? overview.total} 筆（停用 ${counts.disabled ?? 0} 筆）`,
-      `資料版本 ${health.data_version}`,
-      `同步：${syncText}`,
-    ].join("｜");
+    $("status").textContent = `成果 ${counts.active ?? overview.total} 筆（停用 ${counts.disabled ?? 0} 筆）`;
   }
 
   function chip(text, count, pressed, onClick) {
@@ -318,6 +305,48 @@
     );
   }
 
+  async function copyPrompt(text, body, button, hint) {
+    try {
+      if (!navigator.clipboard || !window.isSecureContext) throw new Error("clipboard unavailable");
+      await navigator.clipboard.writeText(text);
+      hint.textContent = "";
+      button.textContent = "已複製";
+      window.setTimeout(() => {
+        button.textContent = "複製";
+      }, 2000);
+    } catch (error) {
+      const range = document.createRange();
+      range.selectNodeContents(body);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      hint.textContent = "請按 Ctrl+C 複製";
+    }
+  }
+
+  function renderPrompt(memory) {
+    const text = memory.suggested_prompt;
+    if (!text) {
+      if (!PROMPT_KINDS.includes(memory.kind)) return null;
+      return el(
+        "section",
+        { className: "prompt empty" },
+        el("h3", { text: "建議 prompt" }),
+        el("p", { className: "muted", text: "還沒有建議 prompt。" }),
+      );
+    }
+    const body = el("pre", { className: "prompt-text" }, text);
+    const hint = el("span", { className: "copy-hint", role: "status" });
+    const button = el("button", { type: "button", className: "copy", text: "複製" });
+    button.addEventListener("click", () => copyPrompt(text, body, button, hint));
+    return el(
+      "section",
+      { className: "prompt" },
+      el("div", { className: "prompt-head" }, el("h3", { text: "建議 prompt" }), hint, button),
+      body,
+    );
+  }
+
   function renderDetail(memory, revisions) {
     const badges = el(
       "p",
@@ -346,7 +375,10 @@
     );
     const body = el("div", { className: "md" });
     body.append(renderMarkdown(memory.content_md));
-    const parts = [el("h2", { text: memory.title }), badges, facts, section("摘要", el("p", { text: memory.summary }))];
+    const parts = [el("h2", { text: memory.title }), badges];
+    const prompt = renderPrompt(memory);
+    if (prompt) parts.push(prompt);
+    parts.push(facts, section("摘要", el("p", { text: memory.summary })));
     if (memory.applies_when) parts.push(section("適用情境", el("p", { text: memory.applies_when })));
     if (memory.keywords && memory.keywords.length) {
       const words = memory.keywords.map((word) => el("span", { className: "kw", text: word }));
@@ -531,11 +563,8 @@
     for (const [value, text] of Object.entries(KIND_LABELS)) $("kind").append(el("option", { value, text }));
     bindEvents();
     try {
-      const [health, overview] = await Promise.all([
-        api("/v1/health"),
-        api(`/v1/overview?${query({ include_disabled: true })}`),
-      ]);
-      renderStatus(health, overview);
+      const overview = await api(`/v1/overview?${query({ include_disabled: true })}`);
+      renderStatus(overview);
       for (const domain of overview.by_domain) {
         if (domain.code) $("domain").append(el("option", { value: domain.code, text: domain.name || domain.code }));
       }

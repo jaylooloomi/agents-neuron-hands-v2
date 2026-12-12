@@ -68,6 +68,19 @@ def test_script_reads_with_maintenance_and_never_parses_data_as_html(client):
         assert unsafe not in script
 
 
+def test_header_uses_only_sqlite_data(client):
+    script = client.get("/ui/app.js").text
+    assert "/v1/health" not in script and "同步：" not in script and "資料版本" not in script
+
+
+def test_detail_shows_the_suggested_prompt_with_a_copy_button(client):
+    script = client.get("/ui/app.js").text
+    for text in ("suggested_prompt", "建議 prompt", "navigator.clipboard.writeText", "已複製", "請按 Ctrl+C 複製", "還沒有建議 prompt"):
+        assert text in script
+    css = client.get("/ui/app.css").text
+    assert ".prompt-text" in css and ".copy" in css
+
+
 def test_web_routes_follow_host_guard(core):
     with TestClient(create_app(core), base_url="http://evil.example") as evil:
         response = evil.get("/")
