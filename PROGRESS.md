@@ -109,4 +109,4 @@
    - 已完成（2026-12-13）：使用者看過 3 筆樣本後同意寫法，111 筆啟用中的流程與經驗都已補上建議 prompt（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)）。複製按鈕實際寫入剪貼簿，待使用者在畫面上試按。
 7. 網頁畫面改版成三欄工作台（預計 0.3.1）：使用者在 2026-12-13 提供設計圖，要求完整復刻。規格草稿見 [frontendspec.md](docs/dev/specs/frontendspec.md)：
    - 後端只缺三項小改：find 回傳各類型數量、find 可篩「未指定領域」、網頁靜態檔改成固定清單。
-   - 待決定：規格第 9 節的 8 個決定（D1–D8）。使用者確認後，再寫實作計畫並開始做。
+   - 已確認（2026-12-13）：規格第 9 節的 8 個決定全部照建議。實作計畫見 [2026-12-13-frontend-three-column.md](docs/dev/plans/2026-12-13-frontend-three-column.md)，進行中。
