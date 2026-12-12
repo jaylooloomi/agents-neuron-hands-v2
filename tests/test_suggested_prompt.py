@@ -195,3 +195,9 @@ def test_get_returns_the_prompt_but_find_summaries_do_not(core):
     assert get_one(core, mid)["suggested_prompt"] == memory()["suggested_prompt"]
     found = core.find({"query": "Windows curl"})
     assert found["items"][0]["id"] == mid and "suggested_prompt" not in found["items"][0]
+
+
+def test_search_matches_words_in_the_prompt(core):
+    hit = core.create(memory(suggested_prompt="幫我用 shellcheck 檢查〔腳本檔〕，把警告逐條列出，不要自動修改。"))["id"]
+    core.create(memory(applies_when="沒有提到檢查工具的情境。"))
+    assert [item["id"] for item in core.find({"query": "shellcheck"})["items"]] == [hit]

@@ -966,7 +966,7 @@ class HandsCore:
         with closing(self.connect()) as conn:
             rows = conn.execute(
                 "SELECT m.id, m.title, m.summary, m.keywords, m.kind, m.domain_id, m.applies_when, m.content_md,"
-                " m.status, m.current_revision, m.updated_at, m.use_count, d.code AS d_code, d.name AS d_name"
+                " m.suggested_prompt, m.status, m.current_revision, m.updated_at, m.use_count, d.code AS d_code, d.name AS d_name"
                 " FROM memories m LEFT JOIN domains d ON d.id = m.domain_id"
             ).fetchall()
         views: dict[str, dict[str, Any]] = {}
