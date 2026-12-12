@@ -29,7 +29,7 @@
     verification_status: "驗證狀態",
     status: "狀態",
   };
-  const PLACEHOLDER = "點左邊的成果，查看全文、來源與版本歷史。";
+  const PLACEHOLDER = "點一筆成果，查看全文、來源與版本歷史。";
   const NARROW = window.matchMedia("(max-width: 899px)");
 
   const $ = (id) => document.getElementById(id);
