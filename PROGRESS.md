@@ -98,4 +98,4 @@
    - skills 已更新（batch-distill、distill、extract）。
    - 服務以 pythonw.exe 執行，快照已同步。
 4. R18 的修正（快取轉換結果、精簡讀法）已安裝到正式環境。第一次用到它的定時執行是 2026-12-13 02:00，可以在 App 側邊欄的 Scheduled 查看那次的回報。
-5. 網頁畫面（0.2.6，E59）已以 PR #8 合併到 main（`19a75d5`），並通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-12-web-viewer.md)）。正式環境已在 2026-12-12 更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)）：說「打開 hands 畫面」或執行 `hands ui`，就會打開畫面。這句話還沒有在新的對話實際驗證。
+5. 網頁畫面（0.2.6，E59）已以 PR #8 合併到 main（`19a75d5`），並通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-12-web-viewer.md)）。正式環境已在 2026-12-12 更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)）：說「打開 hands 畫面」或執行 `hands ui`，就會打開畫面。已在新的對話驗證：說這句話會叫用 hands-load，並用預設瀏覽器打開畫面。
