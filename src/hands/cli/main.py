@@ -6,6 +6,7 @@
   hands status           設定、工作庫、服務與同步狀態
   hands sync             立即安排快照同步並等待結果
   hands call METHOD PATH 呼叫本機 HTTP API（自動按需啟動服務），供 skills 使用
+  hands ui               打開唯讀網頁畫面（自動按需啟動服務）
 
 所有命令都支援 --json；--home 可指定 HANDS_HOME（預設 ~/.hands）。
 """
@@ -15,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import webbrowser
 from pathlib import Path
 from typing import Any
 
@@ -108,6 +110,9 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="render：精簡讀法，只列對話文字（略過工具呼叫與結果、與原文重疊的壓縮摘要；助手文字每則最多 1500 字；#N 編號不變）",
     )
+
+    p = sub.add_parser("ui", parents=[common], help="打開唯讀網頁畫面（自動按需啟動服務）")
+    p.add_argument("--no-open", action="store_true", help="只印網址，不打開瀏覽器")
     return parser
 
 
@@ -300,6 +305,28 @@ def cmd_sessions(args: argparse.Namespace, layout: HomeLayout) -> int:
     return EXIT_OK
 
 
+def cmd_ui(args: argparse.Namespace, layout: HomeLayout) -> int:
+    info = service.ensure(layout, load_config(layout))
+    url = info["base_url"].rstrip("/") + "/"
+    opened = False if args.no_open else _open_browser(url)
+    if args.json:
+        _print_json({"ok": True, "url": url, "opened": opened, "service": info.get("state")})
+        return EXIT_OK
+    print(f"hands 畫面：{url}")
+    if opened:
+        print("已用預設瀏覽器打開。")
+    elif not args.no_open:
+        print("沒有辦法自動打開瀏覽器，請手動開啟上面的網址。")
+    return EXIT_OK
+
+
+def _open_browser(url: str) -> bool:
+    try:
+        return bool(webbrowser.open(url))
+    except Exception:  # 沒有桌面環境時 webbrowser 可能丟出各種錯誤；改成提示手動開啟。
+        return False
+
+
 COMMANDS = {
     "install": cmd_install,
     "service": cmd_service,
@@ -307,6 +334,7 @@ COMMANDS = {
     "sync": cmd_sync,
     "call": cmd_call,
     "sessions": cmd_sessions,
+    "ui": cmd_ui,
 }
 
 

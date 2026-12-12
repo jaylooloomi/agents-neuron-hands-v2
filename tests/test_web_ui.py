@@ -82,3 +82,43 @@ def test_only_the_three_fixed_paths_are_served(client, path):
 def test_web_routes_stay_out_of_the_api_schema(client):
     paths = client.get("/openapi.json").json()["paths"]
     assert paths and all(path.startswith("/v1/") for path in paths)
+
+
+def _fake_service(monkeypatch, opened, result=True):
+    monkeypatch.setattr(service, "ensure", lambda layout, config: {"base_url": "http://127.0.0.1:48999", "state": "reused"})
+    monkeypatch.setattr(cli.webbrowser, "open", lambda url: opened.append(url) or result)
+
+
+def test_ui_no_open_only_prints_url(home, capsys, monkeypatch):
+    opened = []
+    _fake_service(monkeypatch, opened)
+    assert cli.main(["--home", str(home.root), "ui", "--no-open"]) == 0
+    out = capsys.readouterr().out
+    assert "http://127.0.0.1:48999/" in out and opened == []
+
+
+def test_ui_opens_the_browser(home, capsys, monkeypatch):
+    opened = []
+    _fake_service(monkeypatch, opened)
+    assert cli.main(["--home", str(home.root), "ui"]) == 0
+    out = capsys.readouterr().out
+    assert opened == ["http://127.0.0.1:48999/"] and "已用預設瀏覽器打開" in out
+
+
+def test_ui_reports_when_the_browser_cannot_open(home, capsys, monkeypatch):
+    opened = []
+    _fake_service(monkeypatch, opened, result=False)
+    assert cli.main(["--home", str(home.root), "ui"]) == 0
+    assert "請手動開啟" in capsys.readouterr().out
+    assert cli.main(["--home", str(home.root), "--json", "ui"]) == 0
+    body = json.loads(capsys.readouterr().out)
+    assert body == {"ok": True, "url": "http://127.0.0.1:48999/", "opened": False, "service": "reused"}
+
+
+def test_ui_page_is_served_by_the_real_service(home, capsys):
+    assert cli.main(["--home", str(home.root), "--json", "ui", "--no-open"]) == 0
+    url = json.loads(capsys.readouterr().out)["url"]
+    with urllib.request.urlopen(url, timeout=10) as response:
+        html = response.read().decode("utf-8")
+        csp = response.headers["Content-Security-Policy"]
+    assert "hands 成果瀏覽" in html and "default-src 'none'" in csp
