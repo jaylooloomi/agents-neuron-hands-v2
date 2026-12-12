@@ -230,6 +230,6 @@ def about_info() -> dict[str, Any]:
   - console 沒有錯誤，只呼叫允許的 API。
 - [ ] 更新文件：
   - `api-contract.md`；
-  - `engineering-decisions.md`：E62；
+  - `engineering-decisions.md`：E63（E62 已用於 bootstrap）；
   - frontendspec 第 12 節的實作調整；
   - `PROGRESS.md`、證據、版本 0.3.2。
