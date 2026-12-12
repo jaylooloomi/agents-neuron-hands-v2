@@ -1,6 +1,7 @@
 """資料庫 schema：六張內容表（依 Schema規劃.md）＋ ops_ 開頭的運作表。
 
 內容表：domains、memories、memory_revisions、memory_relations、sources、memory_sources。
+- memories.suggested_prompt（schema 3 起）：建議 prompt，遇到相同情況時可以直接交給 AI Agent 的指令（E60）。
 運作表（工程決定，見 docs/dev/engineering-decisions.md）：
 - ops_meta：schema_version、data_version（每次內容寫入加一）、db_uuid。
 - ops_write_requests：新增／更新／還原的 request_id 與回覆，用於重送識別（持久保存，服務重啟後仍有效）。
@@ -20,7 +21,7 @@ from ..errors import IncompatibleDatabase
 from ..util import utcnow_iso
 from . import db
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 CONTENT_TABLES = (
     "domains",
@@ -190,6 +191,13 @@ CREATE TABLE ops_session_progress (
 );
 """
 
+# schema 3：成果新增建議 prompt（只加欄位，既有內容不變；既有成果為 NULL）。
+# 新建的資料庫也走同一段 ALTER，新建與升級的結構相同。
+DDL_V3 = """
+ALTER TABLE memories ADD COLUMN suggested_prompt TEXT
+  CHECK (suggested_prompt IS NULL OR length(trim(suggested_prompt)) > 0)
+"""
+
 
 def initialize(path: Path) -> dict:
     """建立新資料庫。呼叫端必須先確認檔案不存在；已有資料庫不得以初始化覆蓋。"""
@@ -203,7 +211,7 @@ def initialize(path: Path) -> dict:
         db_uuid = str(uuid.uuid4())
         now = utcnow_iso()
         with db.write_txn(conn):
-            for statement in _statements(DDL) + _statements(DDL_V2):
+            for statement in _statements(DDL) + _statements(DDL_V2) + _statements(DDL_V3):
                 conn.execute(statement)
             conn.executemany(
                 "INSERT INTO domains (id, code, name, status) VALUES (?, ?, ?, 'active')",
@@ -225,6 +233,10 @@ def initialize(path: Path) -> dict:
 
 def _statements(script: str) -> list[str]:
     return [part.strip() for part in script.split(";") if part.strip()]
+
+
+def has_column(conn: sqlite3.Connection, table: str, column: str) -> bool:
+    return any(row[1] == column for row in conn.execute(f"PRAGMA table_info({table})"))
 
 
 def read_meta(conn: sqlite3.Connection) -> dict[str, str]:
@@ -255,6 +267,8 @@ def check_compatible(conn: sqlite3.Connection) -> int:
     missing = [name for name in required if name not in tables]
     if missing:
         raise IncompatibleDatabase(f"資料庫缺少資料表：{', '.join(missing)}。")
+    if version >= 3 and not has_column(conn, "memories", "suggested_prompt"):
+        raise IncompatibleDatabase("資料庫標示為第 3 版，但成果表缺少 suggested_prompt 欄位。")
     return version
 
 
@@ -272,6 +286,12 @@ def migrate(conn: sqlite3.Connection, from_version: int) -> list[str]:
                 conn.execute(statement)
             applied.append("2：新增批次沉澱運作表")
             version = 2
+        if version < 3:
+            if not has_column(conn, "memories", "suggested_prompt"):
+                for statement in _statements(DDL_V3):
+                    conn.execute(statement)
+                applied.append("3：成果新增建議 prompt 欄位")
+            version = 3
         if version != SCHEMA_VERSION:
             raise IncompatibleDatabase(f"沒有從 schema {version} 遷移到 {SCHEMA_VERSION} 的程序。")
         conn.execute("UPDATE ops_meta SET value = ? WHERE key = 'schema_version'", (str(SCHEMA_VERSION),))

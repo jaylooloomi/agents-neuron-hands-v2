@@ -174,6 +174,7 @@ def test_schema_v1_database_is_backed_up_and_migrated(db_path, tmp_path):
     conn = sqlite3.connect(db_path)
     for table in ("ops_batch_items", "ops_batch_jobs", "ops_session_progress"):
         conn.execute(f"DROP TABLE {table}")
+    conn.execute("ALTER TABLE memories DROP COLUMN suggested_prompt")
     conn.execute("UPDATE ops_meta SET value = '1' WHERE key = 'schema_version'")
     conn.commit()
     conn.close()
