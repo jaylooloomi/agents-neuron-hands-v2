@@ -27,7 +27,8 @@
 | [2026-12-13-suggested-prompt.md](2026-12-13-suggested-prompt.md) | 建議 prompt（0.3.0）：自動測試、用正式工作庫唯讀快照做的 schema 2→3 遷移演練，以及用合成資料在隔離環境做的瀏覽器實測 |
 | [2026-12-13-update-0.3.0.md](2026-12-13-update-0.3.0.md) | 正式環境更新到 0.3.0：依 hands-install 的步驟 pull 並重跑安裝；資料庫先備份再升到第 3 版；服務、工作庫、同步、網頁畫面與 skills 的查核 |
 | [2026-12-13-backfill-prompts.md](2026-12-13-backfill-prompts.md) | 既有成果補建議 prompt：依 hands-organize 先給 3 筆樣本，使用者同意後補完 111 筆；草稿的檢查與抽查、逐筆寫入，以及寫入後的查核 |
-| [2026-12-13-three-column-ui.md](2026-12-13-three-column-ui.md) | 網頁畫面改版成三欄工作台（0.3.1）：自動測試、和設計圖並排比對、各種寬度與深色模式、互動、用正式工作庫唯讀快照檢查長內容、任務使用次數，以及打包檢查發現的舊檔問題與 bootstrap 的修正（E62） |
+| [2026-12-13-three-column-ui.md](2026-12-13-three-column-ui.md) | 網頁畫面改版成三欄工作台（0.3.1）：自動測試、和設計圖並排比對、各種寬度與深色模式、互動、用正式工作庫唯讀快照檢查長內容、任務使用次數，打包檢查發現的舊檔問題與 bootstrap 的修正（E62），以及 PR 審查指出的捲到底自動載入問題 |
+| [2026-12-13-update-0.3.1.md](2026-12-13-update-0.3.1.md) | 正式環境更新到 0.3.1：依 hands-install 的步驟 pull 並重跑安裝；安裝前清掉 `build/lib`，舊的 `app.js` 不再出現；服務、工作庫、同步、網頁檔與網頁畫面的查核 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
