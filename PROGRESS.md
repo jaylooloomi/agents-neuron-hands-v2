@@ -68,6 +68,10 @@
 - 推送到遠端的快照，常比批次的最後一筆進度早一步：批次進度屬於運作表（R5），要等下一次成果變更才會進入遠端快照。兩次執行都觀察到，下一次執行時都已補上。成果本身一致，只影響從遠端還原後接續該批次的情況。
 - 超大對話紀錄（R18）：0.2.4 的 render 每讀一頁都從頭解析整個紀錄檔，1.97 GB 的紀錄讀一頁要 11.8 秒，2026-12-12 的定時執行因此改用自己的讀法。功能分支上的 0.2.5 已修正，做法是快取轉換結果並提供精簡讀法（[evidence](docs/dev/evidence/2026-12-12-render-large-session.md)）。0.2.5 尚未推送，正式安裝仍是舊版。
 - Starlette 提示 TestClient 改用 httpx2 的棄用警告，不影響功能。
+- 正式資料的成果都是「未驗證」（verification_status = unverified）：
+  - 這是規格要求的狀態，不是缺陷。依 [Schema 規劃](docs/Schema規劃.md)，「已驗證」的判準不由 AI 自動升格，要由使用者在實際用過後，用 hands-adjust 標記。
+  - §6 的完成條件驗證的是工具本身的行為，不要求每筆成果都已驗證。
+  - 標記方式：只有使用者明確表示已在實際使用中驗證，hands-adjust 才把成果改為 verified（見 skills/mainagent/adjust 的「標記驗證」）。值域檢查見 test_core_write.py。
 - 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R18）。
 
 ## 下一步

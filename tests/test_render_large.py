@@ -108,6 +108,15 @@ def test_render_cache_falls_back_when_the_cache_is_damaged_or_unwritable(tmp_pat
     result = sessions.render(sid, cwd=str(project), cache_dir=cache_dir, **WHOLE)
     assert "#6 使用者" in result["text"] and json.loads(damaged.read_text(encoding="utf-8"))["turns"] == 6
 
+    # JSON 讀得到、但欄位型別不對（同一版）：當成沒有快取，重新轉換，翻頁也一樣。
+    good = json.loads(damaged.read_text(encoding="utf-8"))
+    for field, bad in (("size", "abc"), ("converted", None), ("stats", []), ("turns", "6")):
+        damaged.write_text(json.dumps(good | {field: bad}, ensure_ascii=False), encoding="utf-8")
+        for offset in (0, 5):
+            again = sessions.render(sid, cwd=str(project), offset=offset, cache_dir=cache_dir, **WHOLE)
+            assert again["turns"] == 6 and again["grown"] is False, (field, offset)
+        assert type(json.loads(damaged.read_text(encoding="utf-8"))[field]) is type(good[field])  # 已重寫成有效的快取
+
     blocker = tmp_path / "blocker"
     blocker.write_text("x", encoding="utf-8")  # 快取目錄的上層是檔案：建不了目錄
     result = sessions.render(sid, cwd=str(project), cache_dir=blocker / "cache", **WHOLE)

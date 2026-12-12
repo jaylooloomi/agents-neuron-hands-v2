@@ -319,12 +319,12 @@ def _cached_convert(path: Path, brief: bool, cache_dir: Path, offset: int = 0) -
         cached = json.loads(cache_file.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         cached = None
-    if isinstance(cached, dict) and cached.get("version") == version and isinstance(cached.get("text"), str):
+    if _usable(cached, version):
         same = cached.get("fingerprint") == fingerprint
         snapshot = (
             offset > 0
-            and stat.st_size >= int(cached.get("size") or 0)
-            and time.time() - float(cached.get("converted") or 0) < SNAPSHOT_MAX_AGE
+            and stat.st_size >= cached["size"]
+            and time.time() - cached["converted"] < SNAPSHOT_MAX_AGE
         )
         if same or snapshot:
             try:
@@ -349,6 +349,21 @@ def _cached_convert(path: Path, brief: bool, cache_dir: Path, offset: int = 0) -
     _prune_cache(cache_dir)
     converted["grown"] = False
     return converted
+
+
+def _usable(cached: Any, version: str) -> bool:
+    """快取內容完整、欄位型別正確，而且是同一版轉換；不符合就當成沒有快取。"""
+    return (
+        isinstance(cached, dict)
+        and cached.get("version") == version
+        and isinstance(cached.get("text"), str)
+        and isinstance(cached.get("fingerprint"), str)
+        and isinstance(cached.get("size"), int)
+        and isinstance(cached.get("converted"), (int, float))
+        and isinstance(cached.get("turns"), int)
+        and isinstance(cached.get("stats"), dict)
+        and "title" in cached
+    )
 
 
 def _prune_cache(cache_dir: Path) -> None:
