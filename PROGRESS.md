@@ -17,8 +17,9 @@
   - PR #8（2026-12-12，`19a75d5`）：0.2.6，唯讀網頁畫面（`hands ui`）。
   - PR #9（2026-12-12，`b133424`）：文件，正式環境更新到 0.2.6 的結果與證據。
   - PR #10（2026-12-13，`c31e4b0`）：0.3.0，建議 prompt 欄位；網頁畫面只顯示 SQLite 的資料。
+  - PR #11（2026-12-13，`104d435`）：文件，正式環境更新到 0.3.0 的結果與證據。
 - 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 195 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62）。
-- 工具版本：`feature/hands-v2` 是 0.3.1（schema 3，API v1），還沒推送；main 與正式環境是 0.3.0（2026-12-13 更新，見「下一步」6）。
+- 工具版本：`feature/hands-v2` 是 0.3.1（schema 3，API v1），已推送並開 PR，等合併；main 與正式環境是 0.3.0（2026-12-13 更新，見「下一步」6）。
 - 最後更新：2026-12-13。
 
 ## 交付對照（S01–S09）
@@ -74,7 +75,7 @@
 | 網頁畫面（2026-12-12） | 做一個簡單的唯讀網頁畫面，快速看到沉澱了哪些成果；只看成果，不含批次紀錄 | 由 hands 服務提供，用 `hands ui` 開啟（E59，[設計](docs/dev/specs/2026-12-12-web-viewer-design.md)）。使用者同意推送、合併並更新正式安裝；以 PR #8 合併（`19a75d5`），正式環境同日更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)） |
 | 建議 prompt（2026-12-12） | 流程與經驗多一個「建議 prompt」欄位，新增時必填，遇到相同情況時讓 AI Agent 直接參考；網頁畫面只顯示 SQLite 裡的資料，頂部只留成果筆數；版面小改，清單與篩選維持現狀 | 0.3.0，E60，[設計](docs/dev/specs/2026-12-12-suggested-prompt-design.md)。skills 不在 SQLite，所以畫面不顯示。已在 `feature/hands-v2` 實作，通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）；使用者同意推送、合併並更新正式安裝；以 PR #10 合併（`c31e4b0`），正式環境在 2026-12-13 更新到 0.3.0（[evidence](docs/dev/evidence/2026-12-13-update-0.3.0.md)） |
 | 既有成果補建議 prompt（2026-12-13） | 先看 3 筆樣本；同意寫法後，照這個寫法補完全部 | 依 hands-organize 的「補建議 prompt」，111 筆啟用中的流程與經驗都已補上，每筆多一個版本（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)） |
-| 網頁畫面改版（2026-12-13） | 照設計圖完整復刻三欄工作台；frontendspec 第 9 節的 8 個決定全部照建議；同意下載 34 個指定的 Lucide 圖示 | 0.3.1，E61、E62（[規格](docs/dev/specs/frontendspec.md)、[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。是否通過由使用者看並排截圖決定 |
+| 網頁畫面改版（2026-12-13） | 照設計圖完整復刻三欄工作台；frontendspec 第 9 節的 8 個決定全部照建議；同意下載 34 個指定的 Lucide 圖示 | 0.3.1，E61、E62（[規格](docs/dev/specs/frontendspec.md)、[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。使用者看過並排截圖後同意通過，並同意推送、開 PR（2026-12-13） |
 
 ## 目前失敗與風險
 
@@ -109,7 +110,7 @@
    - 待做：在宿主驗證沉澱時寫 prompt、載入時先列出 prompt。下一次 02:00 的定時執行也會照新規則沉澱。
    - 已完成（2026-12-13）：使用者看過 3 筆樣本後同意寫法，111 筆啟用中的流程與經驗都已補上建議 prompt（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)）。複製按鈕實際寫入剪貼簿，待使用者在畫面上試按。
 7. 網頁畫面改版成三欄工作台（0.3.1，E61）：使用者在 2026-12-13 提供設計圖，要求完整復刻；規格見 [frontendspec.md](docs/dev/specs/frontendspec.md)，第 9 節的 8 個決定全部照建議。
-   - 已在 `feature/hands-v2` 完成，通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)），還沒推送。
+   - 已在 `feature/hands-v2` 完成，通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。
    - 後端：find 回傳各類型數量、可篩「未指定領域」；網頁靜態檔改成固定清單。
    - 打包檢查發現 setuptools 會把已刪除的 `web/app.js` 從 `build/lib` 再打包進去，正式環境的 runtime 也有這個舊檔；bootstrap 改成安裝前先清掉（E62）。
-   - 待使用者：看和設計圖的並排截圖，決定是否通過；推送、PR、合併與更新正式環境，各自等同意。更新正式環境後，請使用者在畫面上試按複製按鈕。
+   - 使用者看過和設計圖的並排截圖，同意通過，並同意推送與開 PR（2026-12-13）。合併與更新正式環境各自等同意；更新正式環境後，請使用者在畫面上試按複製按鈕。
