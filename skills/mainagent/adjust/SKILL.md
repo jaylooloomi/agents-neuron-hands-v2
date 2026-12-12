@@ -36,9 +36,9 @@ HANDS_JSON
 2. 讀目前內容（get maintenance）；需要時讀版本歷史。
 3. 依要求操作：
    - **查來源**：列出目前版本的來源（agent_tool、session_id、session_title、locator）與各版本的修改原因；使用者要看原文時用 `sessions render` 讀取並引用相關段落。
-   - **修正**：只改需要改的欄位；正文修改時同步檢查 summary、keywords、applies_when 是否也要改。`change_reason` 寫使用者給的新依據與改了什麼。`sources` 附上目前 session（locator 寫使用者提出修正的位置），讓這次修改可追溯。
+   - **修正**：只改需要改的欄位；正文修改時同步檢查 summary、keywords、applies_when 是否也要改。`change_reason` 寫使用者給的新依據與改了什麼。`sources` 附上目前 session（locator 寫使用者提出修正的位置），讓這次修改可追溯。建議 prompt 也用 `changes.suggested_prompt` 修正；正文的步驟或指令改了，順便檢查 prompt 要不要一起改。建議 prompt 不能清空（給 `null` 會被拒絕）；舊的流程或經驗還沒有 prompt 時，可以照 content-guide.md 補上。
    - **停用／重新啟用**：`changes: {"status": "disabled"}` 或 `"active"`，`change_reason` 寫原因（例如「已被新流程取代：<新成果 id>」）。停用的成果不會出現在任務查找與載入，但資料與歷史都保留。
-   - **單筆還原**：先列出版本歷史讓使用者確認要還原的版次（不確定就問）。還原會以該版內容建立新版本，啟用／停用狀態維持目前值；需要時另外送一次啟用。
+   - **單筆還原**：先列出版本歷史讓使用者確認要還原的版次（不確定就問）。還原會以該版內容建立新版本，啟用／停用狀態維持目前值；需要時另外送一次啟用。加入建議 prompt 欄位以前的版本沒有 prompt，還原後 prompt 會是空的，要先告訴使用者。
    - **標記驗證**：只有使用者明確表示已在實際使用中驗證，才把 `verification_status` 改為 `verified`；使用者回報失敗或反例時改為 `disputed`，並把結果補進正文的「實際結果」。
 4. `request_id` 依 content-guide.md 規則；`expected_revision` 用剛讀到的目前版次。
 5. 讀回核對後回報：id、標題、舊版次 → 新版次、改了哪些欄位、原因；同步狀態用 `{{HANDS_CLI}} call GET v1/sync --param wait=20` 查，分開說本機保存與遠端同步。

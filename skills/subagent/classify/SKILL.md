@@ -9,7 +9,7 @@ description: hands 分類（subagent 能力）：判斷候選成果的類型（�
 
 ## 輸入
 
-一個或多個候選成果（title、summary、content_md、applies_when、basis、evidence 等），以及結果檔路徑（若有）。
+一個或多個候選成果（title、summary、content_md、applies_when、suggested_prompt、basis、evidence 等），以及結果檔路徑（若有）。
 
 ## 判斷規則
 
@@ -21,6 +21,7 @@ description: hands 分類（subagent 能力）：判斷候選成果的類型（�
    - 混合用途：建議拆成多筆，並說明哪筆 derived_from 哪筆。
 2. domain（至多一個）：engineering 工程、research 研究、product 產品、market 市場、business 商務、management 管理、operations 營運。看不出主領域就給 null，不要硬塞；null 不代表全域適用。
 3. applies_when：只寫必要條件與明確例外。背景不自動變成限制；已驗證情境、必要條件與未驗證延伸分開。不因分類擴大適用性或授權，也不把專案特定做法強行泛化。
+4. 建議 prompt：判成 procedure 或 experience、但候選沒有 `suggested_prompt` 時，`needs_prompt` 設為 true，由主 Agent 依 content-guide.md 補寫；你不寫 prompt。拆分出來的流程或經驗也一樣，在 `split` 的那一項標 `needs_prompt`。
 
 ## 輸出
 
@@ -34,7 +35,8 @@ description: hands 分類（subagent 能力）：判斷候選成果的類型（�
       "kind": "...",
       "domain": "... 或 null",
       "applies_when": "（建議文字）",
-      "split": [{"title": "...", "kind": "...", "reason": "...", "derived_from": "（另一筆標題）或 null"}],
+      "needs_prompt": false,
+      "split": [{"title": "...", "kind": "...", "reason": "...", "derived_from": "（另一筆標題）或 null", "needs_prompt": true}],
       "reason": "判斷理由，引用內容中的線索"
     }
   ]

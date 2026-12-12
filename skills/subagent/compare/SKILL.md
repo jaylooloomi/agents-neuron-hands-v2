@@ -10,7 +10,7 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 ## 輸入
 
 - 候選成果（萃取結果）。
-- 既有成果的全文：id、current_revision、title、summary、keywords、kind、content_md、applies_when、basis、verification_status、status、sources。
+- 既有成果的全文：id、current_revision、title、summary、keywords、kind、content_md、applies_when、suggested_prompt、basis、verification_status、status、sources。
   - 主 Agent 沒有提供時，你可以自己查：`{{HANDS_CLI}} call POST v1/find --stdin`（heredoc 送 `{"query": "..."}`），再用 `call POST v1/get` 送 `{"ids": [...], "purpose": "maintenance"}` 讀全文（維護讀取不計次）。查詢詞含反斜線 `\` 時，改用 Write 工具把 JSON 寫成檔案再用 `--file`，因為宿主的 Bash 工具可能把 `\\` 合併成 `\`。
 - 結果檔路徑（若主 Agent 有指定）。
 
@@ -32,6 +32,7 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
 3. 已停用（disabled）的成果與候選相同時，不要自動改回啟用；建議 conflict 或交由主 Agent 詢問使用者。
 4. 既有成果改過版時，用 `{{HANDS_CLI}} call GET v1/memories/<id>/revisions` 看歷史。候選內容是使用者先前還原掉的部分，而且還原之後沒有新的依據時，建議 conflict，不要 update 加回。
 5. 不把推論當成實測，也不因候選較新就認定它正確。
+6. 建議 prompt 跟正文一起比。update 改了步驟、條件或指令時，`changes` 也要給更新後的完整 `suggested_prompt`；既有成果是流程或經驗、但還沒有 prompt 時，順便補上。不能用 `null` 清空 prompt。
 
 ## 輸出
 
@@ -45,7 +46,7 @@ description: hands 比對（subagent 能力）：比較候選成果與 hands 既
       "action": "create|update|skip|conflict",
       "target_id": "（update／skip／conflict 對應的既有 id，create 為 null）",
       "expected_revision": 3,
-      "changes": {"content_md": "（完整新正文）", "summary": "..."},
+      "changes": {"content_md": "（完整新正文）", "summary": "...", "suggested_prompt": "（步驟改了就一起更新）"},
       "change_reason": "（update 時必填）",
       "relations": [{"type": "derived_from", "to": "（既有 id）"}],
       "reason": "判斷理由，引用雙方內容"
