@@ -1,5 +1,9 @@
-// 全文排版：parse() 把 Markdown 轉成節點樹（純函式，Node 測試：tests/web/markdown.test.mjs）。
+// 全文排版：parse() 把 Markdown 轉成節點樹（純函式，Node 測試：tests/web/markdown.test.mjs）；
+// render() 把節點樹轉成 DOM，文字一律用文字節點。
 // 只支援實際資料用到的語法（frontendspec 5.6）；HTML 與其他語法照原文顯示，不解析成元素。
+import { copyButton, copyText, el } from "./dom.js";
+import { languageLabel, tokenize } from "./highlight.js";
+import { icon } from "./icons.js";
 
 const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
 const HEADING = /^\s{0,3}(#{1,6})\s+(.+?)\s*$/;
@@ -258,4 +262,112 @@ export function parse(source) {
   const text = String(source ?? "").replace(/\r\n?/g, "\n");
   if (!text.trim()) return [];
   return parseBlocks(text.split("\n"), 0);
+}
+
+// ------------------------------------------------------------------ render：節點樹 → DOM
+
+// 連結不能點，照舊顯示「文字（網址）」。
+function inlineNodes(nodes) {
+  return nodes.map((node) => {
+    if (node.type === "code") return el("code", { className: "md-code", text: node.text });
+    if (node.type === "strong") return el("strong", { text: node.text });
+    if (node.type === "link") return `${node.text}（${node.url}）`;
+    return node.text;
+  });
+}
+
+// 程式碼卡：語言標籤、複製按鈕、依語言標亮；程式碼不換行，可以橫向捲動。
+function renderCode(block) {
+  const label = languageLabel(block.lang);
+  const code = el(
+    "code",
+    null,
+    tokenize(block.text, block.lang).map((token) =>
+      token.type === "plain" ? token.text : el("span", { className: `tok-${token.type}`, text: token.text }),
+    ),
+  );
+  const hint = el("span", { className: "copy-hint", role: "status" });
+  const button = copyButton(label ? `複製 ${label} 程式碼` : "複製程式碼");
+  button.addEventListener("click", () => copyText(block.text, { button, selectNode: code, hint }));
+  return el(
+    "figure",
+    { className: "code-card" },
+    el("figcaption", { className: "code-head" }, label ? el("span", { className: "code-lang", text: label }) : null, hint, button),
+    el("pre", { className: "code-body", tabindex: "0", "aria-label": label ? `${label} 程式碼` : "程式碼" }, code),
+  );
+}
+
+function renderTable(block) {
+  const [head, ...rows] = block.rows;
+  return el(
+    "div",
+    { className: "table-wrap", tabindex: "0", role: "region", "aria-label": "表格" },
+    el(
+      "table",
+      null,
+      head ? el("thead", null, el("tr", null, head.map((cell) => el("th", { scope: "col" }, inlineNodes(cell))))) : null,
+      el("tbody", null, rows.map((row) => el("tr", null, row.map((cell) => el("td", null, inlineNodes(cell)))))),
+    ),
+  );
+}
+
+function renderItem(item, depth) {
+  const body = el("div", { className: "md-item" }, el("span", { className: "md-text" }, inlineNodes(item.inline)), renderBlocks(item.children, depth + 1));
+  if (item.task !== null) {
+    const box = el(
+      "span",
+      { className: "md-check", dataset: { checked: String(item.task) }, role: "img", "aria-label": item.task ? "已完成" : "未完成" },
+      item.task ? icon("check", { size: 14 }) : null,
+    );
+    return el("li", { className: "md-task" }, box, body);
+  }
+  if (item.ordered) {
+    return el("li", { className: "md-step" }, el("span", { className: "md-num", "aria-hidden": "true", text: item.marker.replace(/[.)]$/, "") }), body);
+  }
+  return el("li", { className: "md-bullet" }, body);
+}
+
+function renderList(list, depth) {
+  const first = list.items[0];
+  const ordered = Boolean(first && first.ordered);
+  const start = ordered ? Number.parseInt(first.marker, 10) : NaN;
+  return el(
+    ordered ? "ol" : "ul",
+    { className: `md-list md-depth-${Math.min(depth, 3)}`, start: ordered && start !== 1 && Number.isFinite(start) ? start : null },
+    list.items.map((item) => renderItem(item, depth)),
+  );
+}
+
+// ## 與 # 是段落色條，### 是粗體小標題，#### 以下是粗體段落（frontendspec 5.6）。
+function renderBlocks(blocks, depth = 0) {
+  return blocks.map((block) => {
+    switch (block.type) {
+      case "heading":
+        if (block.level <= 2) return el("h3", { className: "md-section" }, inlineNodes(block.inline));
+        if (block.level === 3) return el("h4", { className: "md-sub" }, inlineNodes(block.inline));
+        return el("p", { className: "md-strong" }, inlineNodes(block.inline));
+      case "paragraph":
+        return el("p", { className: "md-p" }, inlineNodes(block.inline));
+      case "list":
+        return renderList(block, depth);
+      case "code":
+        return renderCode(block);
+      case "table":
+        return renderTable(block);
+      case "quote":
+        return el("blockquote", { className: "md-quote" }, inlineNodes(block.inline));
+      case "hr":
+        return el("hr", { className: "md-hr" });
+      default:
+        return null;
+    }
+  });
+}
+
+export function render(blocks) {
+  const fragment = document.createDocumentFragment();
+  for (const node of renderBlocks(blocks)) {
+    if (node) fragment.append(node);
+  }
+  return fragment;
 }

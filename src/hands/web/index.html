@@ -7,33 +7,76 @@
 <title>hands 成果瀏覽</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="/ui/app.css">
-<script src="/ui/app.js" defer></script>
+<script type="module" src="/ui/js/main.js"></script>
 </head>
 <body>
-<header class="top">
-  <h1>hands 成果瀏覽</h1>
-  <p id="status" class="status">讀取中…</p>
-</header>
-<p id="banner" class="banner" role="alert" hidden></p>
-<section class="stats" aria-label="統計">
-  <div id="kind-stats" class="chips"></div>
-  <div id="domain-stats" class="chips"></div>
-</section>
-<form id="filters" class="filters" role="search">
-  <input id="q" type="search" placeholder="搜尋標題、摘要與全文（中英文都可以）" aria-label="搜尋" autocomplete="off">
-  <select id="kind" aria-label="類型"><option value="">全部類型</option></select>
-  <select id="domain" aria-label="領域"><option value="">全部領域</option></select>
-  <label class="check"><input id="disabled" type="checkbox"> 包含停用</label>
-</form>
-<main class="layout">
-  <section class="list-pane" aria-label="成果清單">
-    <p id="list-meta" class="meta"></p>
-    <ol id="list" class="list"></ol>
-    <button id="more" class="more" type="button" hidden>載入更多</button>
-  </section>
-  <article id="detail" class="detail" aria-live="polite">
-    <p class="placeholder">點一筆成果，查看全文、來源與版本歷史。</p>
-  </article>
-</main>
+<div class="app" id="app" data-view="list">
+  <header class="topbar">
+    <button class="drawer-toggle" id="drawer-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="篩選">
+      <span data-icon="panel-left"></span><span class="drawer-label">篩選</span>
+    </button>
+    <div class="brand">
+      <span class="brand-logo" id="brand-logo"></span>
+      <span class="brand-name">hands</span>
+      <span class="brand-tag">v2</span>
+    </div>
+    <span class="brand-divider" aria-hidden="true"></span>
+    <p class="tagline">個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）</p>
+    <div class="global-search" role="search">
+      <span data-icon="search" data-size="20"></span>
+      <input id="global-q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
+      <kbd class="shortcut" id="shortcut" aria-hidden="true"></kbd>
+    </div>
+    <div class="sync has-tip" id="sync" tabindex="0" role="status" aria-label="同步狀態"></div>
+  </header>
+  <p id="banner" class="banner" role="alert" hidden></p>
+  <div class="columns">
+    <nav class="sidebar" id="sidebar" aria-label="瀏覽">
+      <button type="button" class="nav-item nav-home" id="nav-home">
+        <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label">成果庫</span>
+      </button>
+      <h2 class="nav-heading" id="nav-kinds-heading">依類型瀏覽</h2>
+      <ul class="nav-list" id="nav-kinds" aria-labelledby="nav-kinds-heading"></ul>
+      <hr class="nav-divider">
+      <h2 class="nav-heading" id="nav-domains-heading">依領域瀏覽</h2>
+      <ul class="nav-list" id="nav-domains" aria-labelledby="nav-domains-heading"></ul>
+      <hr class="nav-divider">
+      <div class="nav-check">
+        <label><input type="checkbox" id="include-disabled"> 包含停用項目</label>
+        <span class="has-tip info-tip" tabindex="0" aria-label="說明" aria-describedby="disabled-tip">
+          <span data-icon="info" data-size="18"></span>
+          <span class="tip" role="tooltip" id="disabled-tip">勾選後，也列出已停用（被取代或過時）的成果</span>
+        </span>
+      </div>
+    </nav>
+    <div class="scrim" id="scrim" hidden></div>
+    <section class="list-pane" id="list-pane" aria-label="成果清單">
+      <h2 class="pane-title">搜尋與篩選</h2>
+      <div class="list-search" role="search">
+        <span data-icon="search" data-size="20"></span>
+        <input id="q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果（清單）" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="filters">
+        <label class="select-field"><span class="select-label">類型：</span>
+          <span class="select-box"><select id="kind"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+        </label>
+        <label class="select-field"><span class="select-label">領域：</span>
+          <span class="select-box"><select id="domain"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+        </label>
+      </div>
+      <div class="result-row">
+        <p class="result-count" id="result-count" aria-live="polite"></p>
+        <div class="kind-counts" id="kind-counts" role="group" aria-label="依類型篩選"></div>
+      </div>
+      <p class="pane-error" id="list-error" role="alert" hidden></p>
+      <ol class="cards" id="list"></ol>
+      <div class="list-end" id="list-end"><button class="more" id="more" type="button" hidden>載入更多</button></div>
+    </section>
+    <section class="detail-pane" id="detail-pane" aria-label="成果內容">
+      <button type="button" class="back" id="back"><span data-icon="arrow-left" data-size="18"></span>返回清單</button>
+      <article class="detail" id="detail" aria-labelledby="detail-title"></article>
+    </section>
+  </div>
+</div>
 </body>
 </html>

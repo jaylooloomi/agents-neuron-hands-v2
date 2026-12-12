@@ -1,4 +1,4 @@
-// 建立元素的小工具。資料一律用 textContent 或文字節點顯示，不用 innerHTML；
+// 建立元素的小工具。資料一律用 textContent 或文字節點顯示，不把資料當 HTML 解析；
 // 不接受 style 屬性（CSP 是 style-src 'self'，動態樣式只用 class）。
 import { icon } from "./icons.js";
 

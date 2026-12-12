@@ -5,7 +5,7 @@ export const KIND_ORDER = ["experience", "preference", "standard", "procedure"];
 // label：全名；short：中欄四色數字用的短名；icon：icons.js 的名稱。
 export const KINDS = {
   experience: { label: "經驗", short: "經驗", icon: "book-open" },
-  preference: { label: "偏好與習慣", short: "偏好", icon: "sliders-horizontal" },
+  preference: { label: "偏好與習慣", short: "偏好", icon: "sliders-knobs" },
   standard: { label: "規範與標準", short: "規範", icon: "shield-check" },
   procedure: { label: "流程", short: "流程", icon: "workflow" },
 };
@@ -33,7 +33,7 @@ export const BASIS = {
 };
 
 export const VERIFICATION = {
-  unverified: { label: "未驗證", icon: "circle-check", tone: "outline", filled: false },
+  unverified: { label: "未驗證", icon: "circle-check", tone: "neutral", filled: false },
   verified: { label: "已驗證", icon: "circle-check", tone: "success", filled: true },
   disputed: { label: "有爭議", icon: "shield-exclamation-point", tone: "danger", filled: false },
 };

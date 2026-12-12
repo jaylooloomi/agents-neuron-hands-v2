@@ -28,7 +28,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 hands = ["py.typed"]
-"hands.web" = ["*.html", "*.js", "*.css"]
+"hands.web" = ["*.html", "*.css", "js/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
