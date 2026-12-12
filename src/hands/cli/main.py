@@ -103,6 +103,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=24000,
         help="render：每頁最多 UTF-8 位元組數（預設 24000，0 表示不限；Claude Code 的 Bash 工具約 30KB 以上會另存成檔案）",
     )
+    p.add_argument(
+        "--brief",
+        action="store_true",
+        help="render：精簡讀法，只列對話文字（略過工具呼叫與結果、與原文重疊的壓縮摘要；助手文字每則最多 1500 字；#N 編號不變）",
+    )
     return parser
 
 
@@ -271,15 +276,27 @@ def cmd_sessions(args: argparse.Namespace, layout: HomeLayout) -> int:
         if not args.target:
             raise HandsError("render 需要 session_id 或 .jsonl 路徑")
         result = sessions.render(
-            args.target, cwd=args.cwd, offset=args.offset, max_chars=args.max_chars, max_bytes=args.max_bytes or None
+            args.target,
+            cwd=args.cwd,
+            offset=args.offset,
+            max_chars=args.max_chars,
+            max_bytes=args.max_bytes or None,
+            brief=args.brief,
+            cache_dir=layout.tmp_dir / "render-cache",
         )
     if args.json or args.action != "render":
         _print_json(result)
     else:
         print(result["text"])
+        grown = f"（{result['converted_at']} 轉換；之後紀錄檔仍有新增，要讀新內容請從 --offset 0 重新開始）" if result.get("grown") else ""
         if result.get("next_offset") is not None:
             # 頁尾寫明本頁起點：紀錄內文可能引用舊的頁尾提示，讀者可用起點核對哪一行才是這一頁的提示。
-            print(f"\n…（本頁從 offset {result['offset']} 開始；尚有內容，使用 --offset {result['next_offset']} 繼續）")
+            print(
+                f"\n…（本頁從 offset {result['offset']} 開始；全文共 {result['total_chars']} 字{grown}；"
+                f"尚有內容，使用 --offset {result['next_offset']} 繼續）"
+            )
+        elif grown:
+            print(f"\n…（已讀到這份轉換的結尾{grown}）")
     return EXIT_OK
 
 

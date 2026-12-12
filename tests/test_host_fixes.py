@@ -246,4 +246,5 @@ def test_render_footer_names_the_page_start_offset(tmp_path, capsys):
     _write(config_dir, project, sid, [{"type": "user", "cwd": str(project), "message": {"role": "user", "content": "x" * 300}}])
     code = cli.main(["--home", str(tmp_path / "home"), "sessions", "render", sid, "--cwd", str(project), "--offset", "100", "--max-chars", "50"])
     out = capsys.readouterr().out
-    assert code == 0 and out.rstrip().splitlines()[-1] == "…（本頁從 offset 100 開始；尚有內容，使用 --offset 150 繼續）"
+    total = sessions.render(sid, cwd=str(project))["total_chars"]
+    assert code == 0 and out.rstrip().splitlines()[-1] == f"…（本頁從 offset 100 開始；全文共 {total} 字；尚有內容，使用 --offset 150 繼續）"

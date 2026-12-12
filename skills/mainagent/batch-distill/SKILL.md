@@ -12,7 +12,7 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
 | 用途 | 指令 |
 |---|---|
 | 列出 sessions | `{{HANDS_CLI}} sessions list --since <YYYY-MM-DD> --until <YYYY-MM-DD> --cwd "<專案目錄>"`（日期依使用者指定，「今天」用 `date +%F` 取得；`--all-projects` 列出所有專案；`--limit N`） |
-| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0`（預設一頁最多 24000 位元組；依每頁最後一行的頁尾提示續讀，紀錄內文可能引用舊的提示） |
+| 讀某個 session（分頁） | `{{HANDS_CLI}} sessions render <session_id> --offset 0`（預設一頁最多 24000 位元組；依每頁最後一行的頁尾提示續讀，紀錄內文可能引用舊的提示；很大的 session 加 `--brief`） |
 | 建立批次工作 | `call POST v1/batches`：`{"request_id", "title", "scope": {...}, "items": [{"agent_tool": "claude-code", "session_id", "session_title", "fingerprint"}]}` |
 | 查看批次（接續用） | `{{HANDS_CLI}} call GET v1/batches`、`{{HANDS_CLI}} call GET v1/batches/<批次 id>` |
 | 更新單一 session 進度 | `call PATCH v1/batches/<批次 id>/items`：`{"agent_tool", "session_id", "status": "running|done|failed|skipped", "result": {...}, "error": "..."}` |
@@ -30,6 +30,10 @@ description: hands 批次沉澱（主 Agent）：依日期、專案或指定的�
    1. PATCH 該 session 為 `running`。
    2. 委派 subagent 萃取：prompt 第一行「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示」，並告訴它用 `{{HANDS_CLI}} sessions render <session_id> --offset <N>` 逐頁讀完該 session（一頁最多 24000 位元組，依每頁最後一行頁尾的 `--offset` 提示繼續），來源為 `{"agent_tool": "claude-code", "session_id": "<該 session>", "session_title": "<標題>"}`。紀錄中有壓縮摘要時，覆蓋範圍要註明。
       - 指定結果檔 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>.json`，要它用 Write 工具寫入，回覆只寫路徑與一句摘要。
+      - 委派前先用 `{{HANDS_CLI}} sessions render <session_id> --max-chars 200` 看頁尾的全文字數。這只印 200 字；很大的紀錄第一次轉換要十幾秒，之後的讀取會用快取。全文超過 20 萬字時：
+        1. 再加上 `--brief` 看精簡後的全文字數，並要 subagent 每次讀取都加上 `--brief`。
+        2. 精簡後仍超過 20 萬字時，依 offset 範圍分給多個 subagent，每段約 20 萬字。每個 subagent 從範圍起點讀到跨過終點的那一頁為止，結果檔加上段號。
+        3. 每段的覆蓋範圍都要註明。
       - subagent 可能在背景執行：等待方式見 hands-distill 步驟 2，不要用 sleep 或 timeout 等待。收到完成通知後用 Read 讀結果檔，不要從回覆文字複製 JSON。
    3. 依 hands-distill 的步驟 3–6 分類、比對（查既有成果，包括本批前面剛保存的）、保存、讀回；來源一律是該 session。
    4. 成功：PATCH `done`，`result` 帶 `{"created": [...], "updated": [...], "skipped": <數>, "conflicts": <數>, "coverage": "..."}`。沒有值得保存的內容也算 done（`result` 註明）。
