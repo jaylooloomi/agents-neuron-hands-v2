@@ -3,7 +3,7 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E60）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E62）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。已合併到 main 的 PR（日期，merge commit）：
@@ -17,8 +17,8 @@
   - PR #8（2026-12-12，`19a75d5`）：0.2.6，唯讀網頁畫面（`hands ui`）。
   - PR #9（2026-12-12，`b133424`）：文件，正式環境更新到 0.2.6 的結果與證據。
   - PR #10（2026-12-13，`c31e4b0`）：0.3.0，建議 prompt 欄位；網頁畫面只顯示 SQLite 的資料。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 167 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 17 項，見 E59、E60；建議 prompt 測試 15 項，見 E60）。
-- 工具版本：0.3.0（schema 3，API v1）。正式環境已在 2026-12-13 更新到 0.3.0，見「下一步」6。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 195 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62）。
+- 工具版本：`feature/hands-v2` 是 0.3.1（schema 3，API v1），還沒推送；main 與正式環境是 0.3.0（2026-12-13 更新，見「下一步」6）。
 - 最後更新：2026-12-13。
 
 ## 交付對照（S01–S09）
@@ -58,7 +58,7 @@
 | 7 | 後續已確認能力按階段補齊真實驗收 | S06、S08、S09（含 merge）已在宿主驗收通過。S07：桌面版排程已建立；依使用者決定，以手動觸發一次當驗收，實際沉澱前一天的真實對話並同步到私有遠端（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）；2026-12-12 02:04 已依排程自動執行一次 | ✅ |
 | 8 | 可安裝的程式與 skills、測試結果、操作說明、與程式一致的規格、風險清單 | 分支內容；[api-contract](docs/dev/api-contract.md)；[operations](docs/operations.md)；[risks](docs/dev/risks.md)；[evidence](docs/dev/evidence/README.md) | ✅ |
 
-## 使用者決定（2026-12-10 至 2026-12-12）
+## 使用者決定（2026-12-10 至 2026-12-13）
 
 | 事項 | 決定 | 說明 |
 |---|---|---|
@@ -74,6 +74,7 @@
 | 網頁畫面（2026-12-12） | 做一個簡單的唯讀網頁畫面，快速看到沉澱了哪些成果；只看成果，不含批次紀錄 | 由 hands 服務提供，用 `hands ui` 開啟（E59，[設計](docs/dev/specs/2026-12-12-web-viewer-design.md)）。使用者同意推送、合併並更新正式安裝；以 PR #8 合併（`19a75d5`），正式環境同日更新到 0.2.6（[evidence](docs/dev/evidence/2026-12-12-update-0.2.6.md)） |
 | 建議 prompt（2026-12-12） | 流程與經驗多一個「建議 prompt」欄位，新增時必填，遇到相同情況時讓 AI Agent 直接參考；網頁畫面只顯示 SQLite 裡的資料，頂部只留成果筆數；版面小改，清單與篩選維持現狀 | 0.3.0，E60，[設計](docs/dev/specs/2026-12-12-suggested-prompt-design.md)。skills 不在 SQLite，所以畫面不顯示。已在 `feature/hands-v2` 實作，通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）；使用者同意推送、合併並更新正式安裝；以 PR #10 合併（`c31e4b0`），正式環境在 2026-12-13 更新到 0.3.0（[evidence](docs/dev/evidence/2026-12-13-update-0.3.0.md)） |
 | 既有成果補建議 prompt（2026-12-13） | 先看 3 筆樣本；同意寫法後，照這個寫法補完全部 | 依 hands-organize 的「補建議 prompt」，111 筆啟用中的流程與經驗都已補上，每筆多一個版本（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)） |
+| 網頁畫面改版（2026-12-13） | 照設計圖完整復刻三欄工作台；frontendspec 第 9 節的 8 個決定全部照建議；同意下載 34 個指定的 Lucide 圖示 | 0.3.1，E61、E62（[規格](docs/dev/specs/frontendspec.md)、[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。是否通過由使用者看並排截圖決定 |
 
 ## 目前失敗與風險
 
@@ -86,7 +87,7 @@
   - 這是規格要求的狀態，不是缺陷。依 [Schema 規劃](docs/Schema規劃.md)，「已驗證」的判準不由 AI 自動升格，要由使用者在實際用過後，用 hands-adjust 標記。
   - §6 的完成條件驗證的是工具本身的行為，不要求每筆成果都已驗證。
   - 標記方式：只有使用者明確表示已在實際使用中驗證，hands-adjust 才把成果改為 verified（見 skills/mainagent/adjust 的「標記驗證」）。值域檢查見 test_core_write.py。
-- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R20）。
+- 風險與宿主限制見 [docs/dev/risks.md](docs/dev/risks.md)（R1–R21）。
 
 ## 下一步
 
@@ -107,6 +108,8 @@
    - 資料庫先備份，再升到第 3 版；升級後，0.2.x 不能再開這個資料庫（R20）。
    - 待做：在宿主驗證沉澱時寫 prompt、載入時先列出 prompt。下一次 02:00 的定時執行也會照新規則沉澱。
    - 已完成（2026-12-13）：使用者看過 3 筆樣本後同意寫法，111 筆啟用中的流程與經驗都已補上建議 prompt（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)）。複製按鈕實際寫入剪貼簿，待使用者在畫面上試按。
-7. 網頁畫面改版成三欄工作台（預計 0.3.1）：使用者在 2026-12-13 提供設計圖，要求完整復刻。規格草稿見 [frontendspec.md](docs/dev/specs/frontendspec.md)：
-   - 後端只缺三項小改：find 回傳各類型數量、find 可篩「未指定領域」、網頁靜態檔改成固定清單。
-   - 已確認（2026-12-13）：規格第 9 節的 8 個決定全部照建議。實作計畫見 [2026-12-13-frontend-three-column.md](docs/dev/plans/2026-12-13-frontend-three-column.md)，進行中。
+7. 網頁畫面改版成三欄工作台（0.3.1，E61）：使用者在 2026-12-13 提供設計圖，要求完整復刻；規格見 [frontendspec.md](docs/dev/specs/frontendspec.md)，第 9 節的 8 個決定全部照建議。
+   - 已在 `feature/hands-v2` 完成，通過測試與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)），還沒推送。
+   - 後端：find 回傳各類型數量、可篩「未指定領域」；網頁靜態檔改成固定清單。
+   - 打包檢查發現 setuptools 會把已刪除的 `web/app.js` 從 `build/lib` 再打包進去，正式環境的 runtime 也有這個舊檔；bootstrap 改成安裝前先清掉（E62）。
+   - 待使用者：看和設計圖的並排截圖，決定是否通過；推送、PR、合併與更新正式環境，各自等同意。更新正式環境後，請使用者在畫面上試按複製按鈕。
