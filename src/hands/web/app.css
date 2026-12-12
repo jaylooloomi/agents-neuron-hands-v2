@@ -1,8 +1,9 @@
-/* hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md 第 5 節）。
-   只用 class 與 CSS 變數，不用 style 屬性（CSP 是 style-src 'self'）。 */
+/* hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md 第 5、13 節）。
+   只用 class 與 CSS 變數，不用 style 屬性（CSP 是 style-src 'self'）。
+   深淺色：theme.js 在 <html> 設 data-theme（跟隨系統或使用者的選擇）；:root 是淺色，[data-theme="dark"] 是深色。 */
 
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --surface: #ffffff;
   --surface-sidebar: #f7f9fc;
   --surface-subtle: #f9fafb;
@@ -49,6 +50,9 @@
   --on-solid: #ffffff;
   --tip-bg: #111827;
   --tip-text: #f9fafb;
+  --avatar-bg: #2f6b4f;
+  --avatar-text: #ffffff;
+  --backdrop: rgb(15 23 42 / 0.45);
   --shadow: 0 1px 2px rgb(16 24 40 / 0.05);
   --radius-sm: 6px;
   --radius: 8px;
@@ -58,56 +62,58 @@
   --mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #151a21;
-    --surface-sidebar: #10151b;
-    --surface-subtle: #1b212a;
-    --surface-muted: #232a34;
-    --count-bg: #232a34;
-    --border: #2a323d;
-    --border-strong: #3a4452;
-    --text-strong: #f3f4f6;
-    --text: #e5e7eb;
-    --text-soft: #c7ccd4;
-    --text-subtle: #aeb5bf;
-    --text-muted: #9ca3af;
-    --primary: #60a5fa;
-    --primary-strong: #93c5fd;
-    --primary-soft: #1e3a5f;
-    --primary-tint: #172636;
-    --primary-hover: #2f5687;
-    --section: #1c2b40;
-    --success: #4ade80;
-    --success-soft: #14321f;
-    --warn: #fbbf24;
-    --warn-soft: #3a2a10;
-    --danger: #f87171;
-    --danger-soft: #3b1515;
-    --kind-experience: #93c5fd;
-    --kind-experience-soft: #1e3a5f;
-    --kind-preference: #c4b5fd;
-    --kind-preference-soft: #2e2350;
-    --kind-standard: #86efac;
-    --kind-standard-soft: #14321f;
-    --kind-procedure: #fdba74;
-    --kind-procedure-soft: #3b2414;
-    --basis-observation: #c4b5fd;
-    --basis-observation-soft: #2e2350;
-    --basis-directive: #5eead4;
-    --basis-directive-soft: #123430;
-    --basis-inference: #fbbf24;
-    --basis-inference-soft: #3a2a10;
-    --tok-comment: #9ca3af;
-    --tok-keyword: #93c5fd;
-    --tok-string: #86efac;
-    --tok-number: #fbbf24;
-    --tok-variable: #c4b5fd;
-    --on-solid: #0b1220;
-    --tip-bg: #e5e7eb;
-    --tip-text: #111827;
-    --shadow: none;
-  }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --surface: #151a21;
+  --surface-sidebar: #10151b;
+  --surface-subtle: #1b212a;
+  --surface-muted: #232a34;
+  --count-bg: #232a34;
+  --border: #2a323d;
+  --border-strong: #3a4452;
+  --text-strong: #f3f4f6;
+  --text: #e5e7eb;
+  --text-soft: #c7ccd4;
+  --text-subtle: #aeb5bf;
+  --text-muted: #9ca3af;
+  --primary: #60a5fa;
+  --primary-strong: #93c5fd;
+  --primary-soft: #1e3a5f;
+  --primary-tint: #172636;
+  --primary-hover: #2f5687;
+  --section: #1c2b40;
+  --success: #4ade80;
+  --success-soft: #14321f;
+  --warn: #fbbf24;
+  --warn-soft: #3a2a10;
+  --danger: #f87171;
+  --danger-soft: #3b1515;
+  --kind-experience: #93c5fd;
+  --kind-experience-soft: #1e3a5f;
+  --kind-preference: #c4b5fd;
+  --kind-preference-soft: #2e2350;
+  --kind-standard: #86efac;
+  --kind-standard-soft: #14321f;
+  --kind-procedure: #fdba74;
+  --kind-procedure-soft: #3b2414;
+  --basis-observation: #c4b5fd;
+  --basis-observation-soft: #2e2350;
+  --basis-directive: #5eead4;
+  --basis-directive-soft: #123430;
+  --basis-inference: #fbbf24;
+  --basis-inference-soft: #3a2a10;
+  --tok-comment: #9ca3af;
+  --tok-keyword: #93c5fd;
+  --tok-string: #86efac;
+  --tok-number: #fbbf24;
+  --tok-variable: #c4b5fd;
+  --on-solid: #0b1220;
+  --tip-bg: #e5e7eb;
+  --tip-text: #111827;
+  --avatar-bg: #3d8a62;
+  --avatar-text: #ffffff;
+  --backdrop: rgb(0 0 0 / 0.6);
+  --shadow: none;
 }
 
 /* ------------------------------------------------------------------ 基本 */
@@ -333,7 +339,6 @@ button {
   align-items: center;
   gap: 7px;
   flex: none;
-  margin-left: 34px;
   padding: 4px 6px;
   border-radius: var(--radius);
   font-size: 16px;
@@ -356,6 +361,152 @@ button {
 
 .sync[data-tone="danger"] {
   color: var(--danger);
+}
+
+/* 推送到 GitHub 而且已同步：GitHub 標誌與一般文字色（13.2） */
+.sync[data-tone="plain"] {
+  color: var(--text-strong);
+  font-weight: 400;
+}
+
+.top-actions {
+  display: flex;
+  align-self: stretch;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-left: 28px;
+}
+
+/* 和參考圖一樣，分隔線是整個頂部的高度 */
+.top-divider {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 0 12px;
+  background: var(--border);
+}
+
+.top-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  height: 42px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-strong);
+  font-size: 16px;
+  white-space: nowrap;
+}
+
+.top-button:hover,
+.top-button[aria-expanded="true"] {
+  background: var(--surface-muted);
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--avatar-bg);
+  color: var(--avatar-text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.avatar-empty {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+
+.avatar-large {
+  width: 40px;
+  height: 40px;
+  font-size: 19px;
+}
+
+.account {
+  position: relative;
+}
+
+.account-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: 320px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.16);
+}
+
+.account-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.account-head .avatar-large:not(:empty) {
+  flex: none;
+}
+
+.account-who {
+  display: grid;
+  min-width: 0;
+}
+
+.account-who strong {
+  overflow: hidden;
+  color: var(--text-strong);
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-who span {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.account-list {
+  display: grid;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.account-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 8px;
+}
+
+.account-row dt {
+  color: var(--text-muted);
+}
+
+.account-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong);
+}
+
+.account-note {
+  margin: 12px 0 0;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .spin {
@@ -416,7 +567,7 @@ button {
   grid-template-columns: 248px 424px minmax(0, 1fr);
 }
 
-.sidebar,
+.sidebar-nav,
 .list-pane,
 .detail-pane {
   min-height: 0;
@@ -428,9 +579,17 @@ button {
 /* ------------------------------------------------------------------ 左側欄 */
 
 .sidebar {
-  padding: 14px 14px 24px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
   border-right: 1px solid var(--border);
   background: var(--surface-sidebar);
+}
+
+.sidebar-nav {
+  flex: 1 1 auto;
+  padding: 14px 14px 24px;
 }
 
 .nav-item {
@@ -565,6 +724,135 @@ button {
   bottom: calc(100% + 8px);
   left: -120px;
   max-width: 210px;
+}
+
+/* 左下角：介面語言、深淺色、設定、說明、本機儲存 */
+.sidebar-foot {
+  flex: none;
+  display: grid;
+  gap: 14px;
+  padding: 14px 14px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.foot-field {
+  display: grid;
+  gap: 8px;
+}
+
+.foot-label {
+  color: var(--text-subtle);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.foot-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.foot-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 36px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.foot-button:hover {
+  background: var(--surface-muted);
+}
+
+/* 深淺色按鈕用主色，和參考圖一樣 */
+.theme-toggle {
+  color: var(--primary);
+}
+
+.theme-icon {
+  display: inline-flex;
+}
+
+.storage {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 2px 4px 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+}
+
+.storage-icon {
+  margin-top: 6px;
+  color: var(--text-soft);
+}
+
+/* 不撐滿：量表和文字一樣寬（參考圖） */
+.storage-text {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.storage-title {
+  color: var(--text-soft);
+  font-weight: 500;
+}
+
+.storage-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 細長的量表：所在磁碟已用的比例 */
+.storage-meter {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--count-bg);
+  appearance: none;
+}
+
+.storage-meter::-webkit-meter-bar {
+  height: 3px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--count-bg);
+}
+
+.storage-meter::-webkit-meter-optimum-value,
+.storage-meter::-webkit-meter-suboptimum-value,
+.storage-meter::-webkit-meter-even-less-good-value {
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
+.storage-meter::-moz-meter-bar {
+  border-radius: 999px;
+  background: var(--text-muted);
+}
+
+.storage .tip {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + 8px);
+  left: 0;
+  max-width: 220px;
 }
 
 /* ------------------------------------------------------------------ 中欄 */
@@ -1579,6 +1867,170 @@ button {
   }
 }
 
+/* ------------------------------------------------------------------ 視窗（設定、說明） */
+
+.dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.28);
+}
+
+.dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.dialog-body {
+  display: grid;
+  gap: 20px;
+  padding: 20px 24px 24px;
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dialog-title {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.dialog-close {
+  display: inline-flex;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+}
+
+.dialog-close:hover {
+  background: var(--surface-muted);
+  color: var(--text-strong);
+}
+
+.dialog-section {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.dialog-subtitle {
+  margin: 0;
+  padding: 0;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.choice legend {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.choice-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.choice-item input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.dialog-select {
+  max-width: 260px;
+}
+
+.dialog-note,
+.dialog-foot {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dialog-text {
+  margin: 0;
+  font-size: 15px;
+}
+
+.about-list,
+.key-list,
+.kind-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.about-row {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.about-row dt {
+  color: var(--text-muted);
+}
+
+.about-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: var(--text-strong);
+}
+
+.key-list,
+.kind-list {
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: 16px;
+}
+
+.key-list dd,
+.kind-list dd {
+  margin: 0;
+}
+
+.key-list kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface-muted);
+  color: var(--text-soft);
+  font-family: var(--font);
+  font-size: 12px;
+}
+
+.kind-list dt {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--k);
+  font-weight: 700;
+}
+
 /* ------------------------------------------------------------------ 響應式 */
 
 /* 兩欄：左側欄變成抽屜 */
@@ -1619,12 +2071,33 @@ button {
     background: rgb(17 24 39 / 0.35);
   }
 
-  .global-search {
-    flex-basis: 460px;
+  /* 頂部放不下：標語收起，設定與帳號只留圖示（按鈕仍有 aria-label） */
+  .topbar {
+    padding-right: 20px;
   }
 
-  .sync {
-    margin-left: 24px;
+  .brand-divider,
+  .tagline,
+  .top-label {
+    display: none;
+  }
+
+  /* 分隔線收起後，名稱和搜尋框之間留一點距離 */
+  .brand {
+    margin-right: 16px;
+  }
+
+  .global-search {
+    flex-basis: 460px;
+    min-width: 180px;
+  }
+
+  .top-actions {
+    margin-left: 20px;
+  }
+
+  .top-divider {
+    margin: 0 6px;
   }
 }
 
@@ -1645,8 +2118,6 @@ button {
     padding: 0 14px;
   }
 
-  .brand-divider,
-  .tagline,
   .list-search,
   .shortcut {
     display: none;
@@ -1659,25 +2130,29 @@ button {
   .global-search {
     flex: 1 1 auto;
     min-width: 0;
-    margin-left: 16px;
+    margin-left: 0;
   }
 
-  .sync {
-    margin-left: 12px;
+  .top-actions {
+    gap: 2px;
+    margin-left: 10px;
+  }
+
+  .top-divider {
+    display: none;
+  }
+
+  .top-button {
+    padding: 0 8px;
   }
 
   .columns {
     display: block;
   }
 
-  .sidebar,
   .list-pane,
   .detail-pane {
     overflow: visible;
-  }
-
-  .sidebar {
-    overflow-y: auto;
   }
 
   .list-pane {
@@ -1703,6 +2178,31 @@ button {
   }
 }
 
+/* 窄畫面：頂部分兩行，搜尋框自己一行，不被名稱與右上角的按鈕擠掉 */
+@media (max-width: 799px) {
+  :root {
+    --header-h: 112px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    align-content: center;
+    row-gap: 10px;
+    padding: 0 12px;
+  }
+
+  .global-search {
+    order: 1;
+    flex: 1 0 100%;
+    margin-left: 0;
+    padding-left: 12px;
+  }
+
+  .top-actions {
+    margin-left: auto;
+  }
+}
+
 @media (max-width: 599px) {
   .drawer-label,
   .brand-tag,
@@ -1723,14 +2223,21 @@ button {
     font-size: 21px;
   }
 
-  .global-search {
-    margin-left: 10px;
-    padding-left: 10px;
-  }
-
   .filters {
     flex-direction: column;
     gap: 10px;
+  }
+}
+
+/* 視窗太矮時，側欄整個一起捲，不讓瀏覽項目被擠到看不見 */
+@media (max-height: 640px) {
+  .sidebar {
+    overflow-y: auto;
+  }
+
+  .sidebar-nav {
+    flex: none;
+    overflow: visible;
   }
 }
 

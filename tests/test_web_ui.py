@@ -79,9 +79,13 @@ def test_asset_list_matches_the_packaged_files():
 
 def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, scripts):
     html = client.get("/").text
-    assert '<html lang="zh-Hant">' in html and "hands 成果瀏覽" in html
-    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/app.css", "/ui/js/main.js"]
+    assert '<html lang="zh-Hant">' in html and "<title>hands 成果瀏覽</title>" in html
+    assert '<span class="brand-name">First Hands</span>' in html
+    # 深淺色的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3）。
+    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/app.css", "/ui/js/main.js"]
+    assert '<script src="/ui/js/theme.js"></script>' in html
     assert '<script type="module" src="/ui/js/main.js">' in html
+    assert "export " not in scripts["theme"] and "import " not in scripts["theme"]
     assert "style=" not in html
     for name, script in scripts.items():
         for imported in re.findall(r'from\s+"([^"]+)"', script):
@@ -103,6 +107,8 @@ def test_scripts_read_with_maintenance_and_never_parse_data_as_html(scripts):
 def test_header_reads_sync_status_without_writing(scripts):
     script = "\n".join(scripts.values())
     assert "/v1/sync" in script and "/v1/health" not in script
+    # 頁面只呼叫這幾個 API：讀取、同步狀態與這台電腦的 hands 資訊（frontendspec 13.6）。
+    assert set(re.findall(r"/v1/([a-z]+)", script)) == {"overview", "find", "get", "memories", "sync", "about"}
     # 畫面只讀：唯一的 POST 是讀全文（維護讀取），不會觸發同步或任何寫入。
     assert script.count('method: "POST"') == 1
     assert re.search(r'"/v1/get",\s*\{\s*method: "POST"', script)

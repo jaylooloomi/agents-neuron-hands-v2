@@ -6,6 +6,7 @@
 <meta name="color-scheme" content="light dark">
 <title>hands 成果瀏覽</title>
 <link rel="icon" href="data:,">
+<script src="/ui/js/theme.js"></script>
 <link rel="stylesheet" href="/ui/app.css">
 <script type="module" src="/ui/js/main.js"></script>
 </head>
@@ -17,7 +18,7 @@
     </button>
     <div class="brand">
       <span class="brand-logo" id="brand-logo"></span>
-      <span class="brand-name">hands</span>
+      <span class="brand-name">First Hands</span>
       <span class="brand-tag">v2</span>
     </div>
     <span class="brand-divider" aria-hidden="true"></span>
@@ -27,28 +28,64 @@
       <input id="global-q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
       <kbd class="shortcut" id="shortcut" aria-hidden="true"></kbd>
     </div>
-    <div class="sync has-tip" id="sync" tabindex="0" role="status" aria-label="同步狀態"></div>
+    <div class="top-actions">
+      <div class="sync has-tip" id="sync" tabindex="0" role="status" aria-label="同步狀態"></div>
+      <span class="top-divider" aria-hidden="true"></span>
+      <button type="button" class="top-button" id="settings-top" aria-label="設定" aria-haspopup="dialog" aria-controls="settings-dialog">
+        <span data-icon="settings" data-size="22"></span><span class="top-label">設定</span>
+      </button>
+      <div class="account" id="account">
+        <button type="button" class="top-button account-button" id="account-button" aria-label="帳號" aria-expanded="false" aria-controls="account-menu">
+          <span class="avatar" id="avatar" aria-hidden="true"></span><span class="top-label">帳號</span>
+        </button>
+        <div class="account-menu" id="account-menu" role="region" aria-label="帳號" hidden></div>
+      </div>
+    </div>
   </header>
   <p id="banner" class="banner" role="alert" hidden></p>
   <div class="columns">
-    <nav class="sidebar" id="sidebar" aria-label="瀏覽">
-      <button type="button" class="nav-item nav-home" id="nav-home">
-        <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label">成果庫</span>
-      </button>
-      <h2 class="nav-heading" id="nav-kinds-heading">依類型瀏覽</h2>
-      <ul class="nav-list" id="nav-kinds" aria-labelledby="nav-kinds-heading"></ul>
-      <hr class="nav-divider">
-      <h2 class="nav-heading" id="nav-domains-heading">依領域瀏覽</h2>
-      <ul class="nav-list" id="nav-domains" aria-labelledby="nav-domains-heading"></ul>
-      <hr class="nav-divider">
-      <div class="nav-check">
-        <label><input type="checkbox" id="include-disabled"> 包含停用項目</label>
-        <span class="has-tip info-tip" tabindex="0" aria-label="說明" aria-describedby="disabled-tip">
-          <span data-icon="info" data-size="18"></span>
-          <span class="tip" role="tooltip" id="disabled-tip">勾選後，也列出已停用（被取代或過時）的成果</span>
-        </span>
+    <aside class="sidebar" id="sidebar" aria-label="側欄">
+      <nav class="sidebar-nav" aria-label="瀏覽">
+        <button type="button" class="nav-item nav-home" id="nav-home">
+          <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label">成果庫</span>
+        </button>
+        <h2 class="nav-heading" id="nav-kinds-heading">依類型瀏覽</h2>
+        <ul class="nav-list" id="nav-kinds" aria-labelledby="nav-kinds-heading"></ul>
+        <hr class="nav-divider">
+        <h2 class="nav-heading" id="nav-domains-heading">依領域瀏覽</h2>
+        <ul class="nav-list" id="nav-domains" aria-labelledby="nav-domains-heading"></ul>
+        <hr class="nav-divider">
+        <div class="nav-check">
+          <label><input type="checkbox" id="include-disabled"> 包含停用項目</label>
+          <span class="has-tip info-tip" tabindex="0" aria-label="說明" aria-describedby="disabled-tip">
+            <span data-icon="info" data-size="18"></span>
+            <span class="tip" role="tooltip" id="disabled-tip">勾選後，也列出已停用（被取代或過時）的成果</span>
+          </span>
+        </div>
+      </nav>
+      <div class="sidebar-foot">
+        <div class="foot-field">
+          <label class="foot-label" for="ui-lang">介面語言</label>
+          <span class="select-box foot-select">
+            <select id="ui-lang"><option value="zh-Hant" selected>繁體中文</option></select><span data-icon="chevron-down" data-size="18"></span>
+          </span>
+        </div>
+        <div class="foot-buttons">
+          <button type="button" class="foot-button theme-toggle" id="theme-toggle"><span class="theme-icon" id="theme-icon"></span><span id="theme-label">深色</span></button>
+          <button type="button" class="foot-button" id="settings-side" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings" data-size="18"></span>設定</button>
+          <button type="button" class="foot-button" id="help-side" aria-haspopup="dialog" aria-controls="help-dialog"><span data-icon="circle-question-mark" data-size="18"></span>說明</button>
+        </div>
+        <div class="storage has-tip" id="storage" tabindex="0" aria-describedby="storage-tip">
+          <span data-icon="hard-drive" data-size="22" class="storage-icon"></span>
+          <span class="storage-text">
+            <span class="storage-title">本機儲存</span>
+            <span class="storage-value" id="storage-value">讀取中…</span>
+            <meter class="storage-meter" id="storage-meter" min="0" max="1" value="0" aria-label="磁碟已用比例"></meter>
+          </span>
+          <span class="tip" role="tooltip" id="storage-tip">讀取中…</span>
+        </div>
       </div>
-    </nav>
+    </aside>
     <div class="scrim" id="scrim" hidden></div>
     <section class="list-pane" id="list-pane" aria-label="成果清單">
       <h2 class="pane-title">搜尋與篩選</h2>
@@ -78,5 +115,61 @@
     </section>
   </div>
 </div>
+<dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-body">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="settings-title">設定</h2>
+      <button type="button" class="dialog-close" data-close aria-label="關閉"><span data-icon="x" data-size="20"></span></button>
+    </div>
+    <fieldset class="dialog-section choice">
+      <legend class="dialog-subtitle">外觀</legend>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="system"> 跟隨系統</label>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="light"> 淺色</label>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="dark"> 深色</label>
+    </fieldset>
+    <div class="dialog-section">
+      <label class="dialog-subtitle" for="settings-lang">介面語言</label>
+      <span class="select-box dialog-select">
+        <select id="settings-lang"><option value="zh-Hant" selected>繁體中文</option></select><span data-icon="chevron-down" data-size="18"></span>
+      </span>
+      <p class="dialog-note">目前只有繁體中文。</p>
+    </div>
+    <div class="dialog-section">
+      <h3 class="dialog-subtitle">這台電腦的 hands</h3>
+      <dl class="about-list" id="about-list"></dl>
+    </div>
+    <p class="dialog-foot">這裡只能看；要改設定，請用 hands 指令。</p>
+  </div>
+</dialog>
+<dialog class="dialog" id="help-dialog" aria-labelledby="help-title">
+  <div class="dialog-body">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="help-title">說明</h2>
+      <button type="button" class="dialog-close" data-close aria-label="關閉"><span data-icon="x" data-size="20"></span></button>
+    </div>
+    <div class="dialog-section">
+      <h3 class="dialog-subtitle">這個畫面只能看</h3>
+      <p class="dialog-text">可以搜尋、篩選、看全文，也可以複製建議 prompt。要修正、停用、還原或標記驗證，請在 Claude Code 裡說（hands-adjust）。在這裡看全文不計使用次數。</p>
+    </div>
+    <div class="dialog-section">
+      <h3 class="dialog-subtitle">快捷鍵</h3>
+      <dl class="key-list">
+        <dt><kbd>Ctrl K</kbd>（Mac 是 <kbd>⌘ K</kbd>）</dt><dd>跳到搜尋框</dd>
+        <dt><kbd>Esc</kbd></dt><dd>清除搜尋，或關閉側欄與視窗</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>在清單卡片之間移動</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd></dt><dd>切換全文、來源與歷史分頁</dd>
+      </dl>
+    </div>
+    <div class="dialog-section">
+      <h3 class="dialog-subtitle">四種類型</h3>
+      <dl class="kind-list">
+        <dt data-kind="experience"><span data-icon="book-open" data-size="18"></span>經驗</dt><dd>實際發生的事、結果與教訓；踩過的坑也算。</dd>
+        <dt data-kind="preference"><span data-icon="sliders-knobs" data-size="18"></span>偏好與習慣</dt><dd>偏愛或慣常的做法、格式與風格。</dd>
+        <dt data-kind="standard"><span data-icon="shield-check" data-size="18"></span>規範與標準</dt><dd>明確的要求、禁止事項或驗收條件。</dd>
+        <dt data-kind="procedure"><span data-icon="workflow" data-size="18"></span>流程</dt><dd>完成某件事的步驟、條件分支與完成檢查。</dd>
+      </dl>
+    </div>
+  </div>
+</dialog>
 </body>
 </html>
