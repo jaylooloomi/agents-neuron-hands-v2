@@ -846,7 +846,7 @@ git commit -m "文件：建議 prompt（E60）、API 契約與操作說明" -m "
   - 環境：scratchpad 下的隔離 HANDS_HOME、另一個埠、關閉同步；用開發環境的 CLI 啟動服務。
   - 資料：用 API 新增一筆有多行 prompt 的流程、一筆偏好（沒有 prompt）、一筆經驗（再用 sqlite3 把 prompt 設為 NULL，模擬升級前的舊資料），並把流程的 prompt 改一次。
   - 檢查：頂部只顯示筆數；prompt 照換行顯示；按「複製」顯示「已複製」，剪貼簿內容與 prompt 相同（先保存剪貼簿的文字，檢查完還原）；複製失敗時選取文字並提示；經驗顯示「還沒有建議 prompt。」；偏好不顯示區塊；版本歷史出現「改了：建議 prompt」；420px 窄視窗；console 沒有錯誤。
-- [ ] **Step 4：證據**：新增 `docs/dev/evidence/2026-12-12-suggested-prompt.md`（環境、測試數、遷移演練筆數、實測結果表、界線：skill 宿主驗證要等正式環境更新、既有成果尚未補），evidence README 加一列。
+- [ ] **Step 4：證據**：新增 `docs/dev/evidence/2026-12-13-suggested-prompt.md`（實測跨過午夜，以實測日期命名；環境、測試數、遷移演練筆數、實測結果表、界線：skill 宿主驗證要等正式環境更新、既有成果尚未補），evidence README 加一列。
 - [ ] **Step 5：PROGRESS**：決策表加「建議 prompt（2026-12-12）」；E01–E60；測試數；工具版本 0.3.0（尚未發布到正式環境）；「下一步」寫明：推送與合併、更新正式環境、補既有成果、skill 宿主驗證。
 - [ ] **Step 6：最後檢查與提交**：私人詞掃描；`git status` 乾淨；提交「證據：建議 prompt 的測試與實測」。
 

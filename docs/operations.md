@@ -13,6 +13,7 @@ skills 安裝在 `~/.claude/skills/hands-*`，新安裝或更新後要開新的�
 | 查來源、修正、停用、還原、標記驗證 | 「hands 裡那條部署流程的來源是哪段對話？」「把它還原到上一版」 | hands-adjust |
 | 批次沉澱多個 session、接續上次批次 | 「用 hands 批次沉澱昨天在這個專案的對話」「繼續上次的批次沉澱」 | hands-batch-distill |
 | 整理已保存成果（去重、整併、過時標記） | 「整理 hands 的成果，合併重複的經驗」 | hands-organize |
+| 幫舊的流程與經驗補建議 prompt | 「幫舊的流程和經驗補建議 prompt」 | hands-organize |
 | 檢查狀態、更新、同步問題 | 「檢查 hands 狀態」「更新 hands」 | hands-install |
 | 用網頁瀏覽已保存的成果 | 「打開 hands 畫面」 | hands-load（執行 `hands ui`） |
 
@@ -25,7 +26,8 @@ hands-extract、hands-classify、hands-compare 是 subagent 用的指引，由�
 `hands ui` 會在需要時啟動服務，再用預設瀏覽器打開畫面。網址是 `state/service.json` 的 `base_url`，預設 `http://127.0.0.1:48731/`；加 `--no-open` 只印網址。
 
 - 只能看、不能改：要修正、停用、還原或標記驗證，用 hands-adjust。
-- 頂部是工具版本、成果數、資料版本與同步狀態；點類型或領域的數量可以篩選，再點一次取消。
+- 頂部只顯示成果筆數，括號內是停用筆數；工具版本與同步狀態用 `hands status` 查。點類型或領域的數量可以篩選，再點一次取消。
+- 流程與經驗的詳情最上面是建議 prompt，按「複製」就能貼給 AI Agent。瀏覽器不允許複製時，會選取整段文字，改按 Ctrl+C。
 - 在畫面上看全文屬於維護讀取，不計任務使用次數。
 - 只接受本機連線，頁面不從網路載入任何東西。
 - 服務在執行時，網址可以加進書籤。重開機後服務不會自己啟動，要先執行 `hands ui` 或任何 hands 指令。
@@ -53,6 +55,7 @@ hands status --json     # 完整細節
 
 - 既有設定、資料與你修改過的 skills 都會保留；修改過的 skill 的新版另存在 `state/skill-updates/`。
 - 資料結構需要升級時，會先備份再遷移。
+- 0.3.0 把資料庫升到第 3 版（成果多一個建議 prompt 欄位）。升級後 0.2.x 會拒絕開啟這個資料庫；要退回舊版，只能用 `data/backup/` 裡升級前的備份。
 - 更新期間會短暫關閉服務並重新啟動。
 
 ## 快照同步

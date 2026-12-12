@@ -1,4 +1,4 @@
-# hands 本機 HTTP API 契約（API v1，工具 0.2.6）
+# hands 本機 HTTP API 契約（API v1，工具 0.3.0）
 
 這份是與程式一致的技術契約：`src/hands/api/app.py`、`src/hands/core/`。產品層級的規劃見 [../HTTP-API規劃.md](../HTTP-API規劃.md)；這裡記錄實作時採用的切分與欄位（工程決策 E24–E36）。
 
@@ -46,6 +46,7 @@
 | `applies_when` | 必填 | ≤4000 字 |
 | `basis` | 必填 | `user_directive`／`observation`／`inference` |
 | `verification_status` | 選填 | `unverified`（預設）／`verified`／`disputed` |
+| `suggested_prompt` | 流程、經驗必填；偏好、規範選填 | 建議 prompt：遇到相同情況時可以直接交給 AI Agent 的指令。≤2000 字，可多行；有帶值就不能空白，偏好與規範可以給 `null` 表示沒有；更新時可以修改，但不能給 `null` 清空（E60） |
 | `status` | 只能在更新時改 | `active`／`disabled` |
 
 - `sources`（新增時必填 1–50 個）：`{agent_tool, session_id, session_title?, agent_name?, locator?}`。`agent_tool` 是小寫代碼，例如 `claude-code`。
@@ -59,14 +60,15 @@
 | `GET v1/domains` | — | `items[{id, code, name, status}]` |
 | `GET／POST v1/overview` | `{include_disabled?}` | `total`、`by_kind`、`by_domain`；含停用時另有 `by_status` |
 | `GET／POST v1/find` | `{query?, kind?, domain?, limit?(1–50，預設 10), offset?, include_disabled?}` | `items`（摘要欄位：id、title、summary、keywords、kind、domain、applies_when、status、current_revision、updated_at、score）、`total`、`next_offset`、`no_match` |
-| `POST v1/get` | `{ids[1–50], purpose: "task"\|"maintenance", request_id?}` | `items`（全文＋目前版本來源＋關聯）、`not_found`、`unavailable`（停用，任務用途不回傳）、`counted`、`already_counted` |
+| `POST v1/get` | `{ids[1–50], purpose: "task"\|"maintenance", request_id?}` | `items`（全文＋`suggested_prompt`＋目前版本來源＋關聯）、`not_found`、`unavailable`（停用，任務用途不回傳）、`counted`、`already_counted` |
 | `GET v1/memories/{id}/revisions` | — | `current_revision`；`items[{revision, title, status, change_reason, created_at, changed_fields, sources}]` |
-| `GET v1/memories/{id}/revisions/{rev}` | — | `content`（該版完整內容）、`sources`（該版來源）、`is_current`、`change_reason` |
+| `GET v1/memories/{id}/revisions/{rev}` | — | `content`（該版完整內容；加欄位以前的版本，`suggested_prompt` 是 `null`）、`sources`（該版來源）、`is_current`、`change_reason` |
 
 補充規則：
 
 - **find 的排序：** 沒有 `query` 時依更新時間由新到舊排序；有 `query` 時依相關度、使用次數、更新時間排序（E12）。
 - **get 的計次：** 只有 `purpose: "task"` 且帶 `request_id` 的讀取會計次，每個 (request_id, 成果) 只計一次（E08）。維護讀取、find、overview、版本歷史都不計次。
+- **建議 prompt（E60）：** find 的摘要不含 `suggested_prompt`。要用 prompt 就先用 get 讀全文，任務用途才會計次。
 
 ## 寫入
 
@@ -86,7 +88,7 @@
 各寫入的語意：
 
 - **更新：** 每一版都保存當時全部有效來源（沿用上一版的來源，再加上這次新增的來源）。只新增來源也會產生新版本。
-- **還原（E30）：** 以指定版本的內容欄位建立新版本。啟停狀態維持目前值；來源集合沿用該版的來源；修改原因記為「還原至第 N 版：…」。
+- **還原（E30）：** 以指定版本的內容欄位建立新版本。啟停狀態維持目前值；來源集合沿用該版的來源；修改原因記為「還原至第 N 版：…」。加欄位以前的版本沒有 `suggested_prompt`，還原後是 `null`。
 - **整併（E31）：**
   - 在同一交易內完成三件事：新增整併成果、建立 derived_from 到每筆原成果並沿用原成果的來源、讓原成果升版並停用（原因記為「併入 <新 id>：…」）。
   - 任何一筆原成果版本不符、已停用或不存在時，整筆不寫入。
