@@ -48,6 +48,8 @@ def run_git(repo: Path | str | None, *args: str, timeout: float = 120.0) -> GitR
             timeout=timeout,
             env=git_env(),
             stdin=subprocess.DEVNULL,
+            # 服務在背景（沒有主控台）時，git 也不要跳出視窗
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
     except FileNotFoundError:
         return GitResult(127, "", "找不到 git 執行檔")
