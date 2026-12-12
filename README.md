@@ -43,6 +43,8 @@ python D:/git/agents-neuron-hands-v2/scripts/bootstrap.py
 | 整理已保存成果：找出重複並整併、補充修正、有依據的過時標記（不刪資料） | `/hands-organize` |
 | 檢查狀態、更新 hands、處理同步問題 | `/hands-install` |
 
+**用網頁瀏覽成果**：對 Agent 說「打開 hands 畫面」，或執行 `hands ui`，就會用瀏覽器打開唯讀畫面（預設 `http://127.0.0.1:48731/`）。可以看統計、搜尋與篩選，點開看全文、來源與版本歷史；畫面只能看、不能改，也只能在這台電腦上開。
+
 夜間排程（S07）：hands 不會自己建立排程。可用 Claude 桌面版的本機排程（或 Windows 工作排程器）定時執行 hands-batch-distill，建議設定見 operations.md。
 
 ## 運作方式
@@ -71,6 +73,7 @@ agents-neuron-hands-memory-v2/snapshots/{hands.sqlite, manifest.json}
 | 指令 | 用途 |
 |---|---|
 | `hands status [--json]` | 工作庫、服務與同步狀態 |
+| `hands ui [--no-open]` | 打開唯讀網頁畫面（服務沒開會先啟動）；`--no-open` 只印網址 |
 | `hands service ensure／status／stop` | 服務管理（平常不需要手動啟動） |
 | `hands sync` | 立即安排快照同步並等待結果 |
 | `hands call POST v1/find --stdin`／`--file <檔案>` | 呼叫本機 API（skills 使用：查詢用 heredoc 送 UTF-8 JSON；寫入與含反斜線的請求先寫成 UTF-8 檔案再用 `--file`） |

@@ -1,6 +1,6 @@
 ---
 name: hands-load
-description: hands 載入（主 Agent）：依任務名稱或描述查找 hands 已保存的經驗、習慣、規範與流程，先看摘要、再選擇展開全文，說明做法、適用條件與來源；沒有相關成果就直接說。使用者說「找出適用於〔任務〕的經驗、習慣與流程」「載入 hands 裡相關的做法」「之前怎麼做的，查 hands」時使用。Use when the user asks to look up saved hands experiences, habits or procedures for a task.
+description: hands 載入（主 Agent）：依任務名稱或描述查找 hands 已保存的經驗、習慣、規範與流程，先看摘要、再選擇展開全文，說明做法、適用條件與來源；沒有相關成果就直接說。使用者說「找出適用於〔任務〕的經驗、習慣與流程」「載入 hands 裡相關的做法」「之前怎麼做的，查 hands」時使用；使用者說「打開 hands 畫面」「用網頁看 hands 的成果」時，開啟唯讀網頁畫面。Use when the user asks to look up saved hands experiences, habits or procedures for a task, or to open the hands web viewer.
 ---
 
 # hands 載入：找出適用於目前任務的成果
@@ -38,6 +38,18 @@ HANDS_JSON
    - 成果之間有矛盾或已停用的項目要指出（停用的不會出現在任務載入結果的 items，會列在 `unavailable`）。
    - 沒有相關成果時直接說「hands 裡沒有適用的成果」，並簡述查過哪些詞。
 6. 是否採用由使用者或目前任務決定；你提供成果，不自動改寫或擴大它們的適用範圍。
+
+## 用網頁瀏覽成果
+
+使用者想自己瀏覽 hands 存了哪些成果（例如說「打開 hands 畫面」「用網頁看 hands 的成果」）時，不用逐筆查詢，直接開啟唯讀網頁畫面：
+
+```bash
+{{HANDS_CLI}} ui
+```
+
+- 指令會在需要時啟動服務、印出網址（例如 `http://127.0.0.1:48731/`），並用預設瀏覽器打開；打不開時，請使用者手動開啟網址。
+- 回報網址，並說明：畫面只能看、不能改；只能在這台電腦的瀏覽器開；要修正、停用或標記驗證，請用 hands-adjust。
+- 在畫面上看全文屬於維護讀取，不計任務使用次數。
 
 ## 錯誤處理
 

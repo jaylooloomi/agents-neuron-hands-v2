@@ -14,10 +14,21 @@ skills 安裝在 `~/.claude/skills/hands-*`，新安裝或更新後要開新的�
 | 批次沉澱多個 session、接續上次批次 | 「用 hands 批次沉澱昨天在這個專案的對話」「繼續上次的批次沉澱」 | hands-batch-distill |
 | 整理已保存成果（去重、整併、過時標記） | 「整理 hands 的成果，合併重複的經驗」 | hands-organize |
 | 檢查狀態、更新、同步問題 | 「檢查 hands 狀態」「更新 hands」 | hands-install |
+| 用網頁瀏覽已保存的成果 | 「打開 hands 畫面」 | hands-load（執行 `hands ui`） |
 
 hands-extract、hands-classify、hands-compare 是 subagent 用的指引，由主 Agent 委派時讀取，不需要直接呼叫。
 
 如果同時裝了其他記憶工具，觸發詞可能互相搶。這時明確說「用 hands …」，或直接輸入 `/hands-distill`、`/hands-load` 等。
+
+## 網頁畫面
+
+`hands ui` 會在需要時啟動服務，再用預設瀏覽器打開畫面。網址是 `state/service.json` 的 `base_url`，預設 `http://127.0.0.1:48731/`；加 `--no-open` 只印網址。
+
+- 只能看、不能改：要修正、停用、還原或標記驗證，用 hands-adjust。
+- 頂部是工具版本、成果數、資料版本與同步狀態；點類型或領域的數量可以篩選，再點一次取消。
+- 在畫面上看全文屬於維護讀取，不計任務使用次數。
+- 只接受本機連線，頁面不從網路載入任何東西。
+- 服務在執行時，網址可以加進書籤。重開機後服務不會自己啟動，要先執行 `hands ui` 或任何 hands 指令。
 
 ## 位置
 
@@ -160,6 +171,7 @@ hands-batch-distill 與 hands-organize 都有「無人值守時」規則：只�
 | 請求中的中文變成亂碼或 `invalid_input` | 不要把中文放在命令列參數；用 heredoc＋`--stdin`，或寫成 UTF-8 檔案用 `--file` |
 | `invalid_input` 的訊息提到控制字元（例如 U+0008） | 指令中的反斜線被宿主的 Bash 工具合併了（`\\b` 變成退格）：用 Write 工具把請求寫成 UTF-8 檔案，改用 `--file` 重送 |
 | `version_conflict` | 成果已被其他操作修改：重新讀取、比對後再送，不要直接覆蓋 |
+| 網頁畫面打不開，或顯示「hands 服務沒有在執行」 | 服務沒有在執行（例如剛重開機）：執行 `hands ui`，會先啟動服務再打開畫面；畫面已經開著的話，重新整理即可 |
 | `request_id_conflict` | 同一個 request_id 被用在不同內容：新的請求請換新的 ID |
 | `busy`（503） | 資料庫暫時忙碌：用同一個 request_id 原樣重送 |
 | 安裝回報資料專案「無法辨識」 | 目標路徑已有其他內容：hands 不會覆蓋，請改用 `--memory-dir` 指定其他位置或自行整理該目錄 |
