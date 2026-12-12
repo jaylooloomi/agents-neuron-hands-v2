@@ -147,10 +147,26 @@ def _tail(path: Path, limit: int = 1500) -> str:
     return data.decode("utf-8", errors="replace").strip()
 
 
+def _windowless(python: str) -> str:
+    """Windows 上改用同目錄的 pythonw.exe。
+
+    虛擬環境的 python.exe 只是轉接器，會再啟動真正的直譯器；即使轉接器以 DETACHED_PROCESS 啟動，
+    直譯器仍會被配到一個新的主控台而跳出黑色視窗。pythonw.exe 不需要主控台，就不會有視窗。
+    """
+    if os.name != "nt":
+        return python
+    path = Path(python)
+    if path.name.lower() == "python.exe":
+        windowless = path.with_name("pythonw.exe")
+        if windowless.exists():
+            return str(windowless)
+    return python
+
+
 def spawn(layout: HomeLayout, python: str | None = None) -> subprocess.Popen:
     """在背景啟動服務程序，與目前終端機／宿主命令脫離。"""
     layout.ensure_dirs()
-    args = [python or sys.executable, "-m", "hands.api.server", "--home", str(layout.root)]
+    args = [_windowless(python or sys.executable), "-m", "hands.api.server", "--home", str(layout.root)]
     stderr = open(layout.logs_dir / STDERR_LOG, "ab")
     kwargs: dict[str, Any] = {
         "stdin": subprocess.DEVNULL,
