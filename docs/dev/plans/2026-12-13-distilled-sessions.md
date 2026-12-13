@@ -296,6 +296,7 @@
   - 點成果回到成果模式；上一頁與下一頁；
   - 寬版自動選第一段；窄版的返回清單；
   - 深淺色；讀取失敗（停掉服務）；
+  - 頂部名稱是 Neuron Hands，375 寬也放得下；
   - console 沒有錯誤；頁面只呼叫允許的 API。
 - [ ] 無頭 Chrome 截圖：
   - 寬 1920 的淺色與深色；
@@ -311,7 +312,7 @@
 - [ ] `docs/dev/specs/frontendspec.md`：第 14 節，指向設計文件，列出畫面的重點。
 - [ ] `docs/dev/evidence/2026-12-13-distilled-sessions.md` 與 `docs/dev/evidence/README.md`。
 - [ ] `PROGRESS.md`：
-  - 決定表多一列；
+  - 決定表多兩列：已沉澱的對話，以及名稱改成 Neuron Hands；
   - 下一步加第 9 項：宿主驗收要在新的對話裡做；
   - 補記 PR #16。
 - [ ] 跑全部 pytest 與 Node 測試，通過後提交：「文件：0.3.3 的 API 契約、E64、證據與版本號」。

@@ -80,7 +80,7 @@ def test_asset_list_matches_the_packaged_files():
 def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, scripts):
     html = client.get("/").text
     assert '<html lang="zh-Hant">' in html and "<title>hands 成果瀏覽</title>" in html
-    assert '<span class="brand-name">First Hands</span>' in html
+    assert '<span class="brand-name">Neuron Hands</span>' in html
     # 深淺色的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3）。
     assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/app.css", "/ui/js/main.js"]
     assert '<script src="/ui/js/theme.js"></script>' in html
