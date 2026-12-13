@@ -4,6 +4,9 @@
     .venv/Scripts/python.exe scripts/mockup_fixture.py --home <空的資料夾>
     .venv/Scripts/hands.exe ui --home <同一個資料夾> --no-open
 
+加上 --sessions <空的資料夾> 時，另外在那裡（當成 CLAUDE_CONFIG_DIR）寫示意對話並建立處理紀錄，
+給「已沉澱的對話」驗收用（scripts/mockup_sessions.py）；啟動服務時要把 CLAUDE_CONFIG_DIR 設成同一個資料夾。
+
 - 拒絕 ~/.hands（正式資料），也拒絕已經有成果的工作庫。
 - 服務埠設 0，由系統分配，不和正式服務的 48731 衝突。
 - 同步接本機 bare Git 遠端：home 旁邊的 mockup-remote.git；資料專案放在 home 底下。服務啟動後會快照並推送，
@@ -30,6 +33,7 @@ from hands.core.service import HandsCore
 from hands.paths import MEMORY_REPO_DIRNAME, HomeLayout
 from hands.storage import schema
 from hands.sync import git, repo
+from mockup_sessions import SampleSessions
 
 KIND_COUNTS = {"experience": 79, "preference": 27, "standard": 16, "procedure": 32}
 DOMAIN_COUNTS = {
@@ -178,7 +182,7 @@ def filler_pairs() -> list[tuple[str, str]]:
     return list(zip(kind_list, domain_list, strict=True))
 
 
-def filler(number: int, kind: str, domain: str) -> dict:
+def filler(number: int, kind: str, domain: str, source_of=source) -> dict:
     label = KIND_LABELS[kind]
     name = DOMAIN_NAMES[domain]
     payload = {
@@ -191,7 +195,7 @@ def filler(number: int, kind: str, domain: str) -> dict:
         "content_md": f"## 說明\n這是第 {number:03d} 筆示意成果，用來重現設計圖上的類型與領域數量。\n",
         "applies_when": "瀏覽器驗收時，用來填滿清單與數量。",
         "basis": BASES[number % len(BASES)],
-        "sources": [source(number)],
+        "sources": [source_of(number)],
     }
     if kind in ("procedure", "experience"):  # 新增流程或經驗時，建議 prompt 必填
         payload["suggested_prompt"] = "這是示意用的建議 prompt，只用來填滿畫面。"
@@ -222,6 +226,7 @@ def prepare_sync(home: Path) -> tuple[Path, Path]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="在隔離的 HANDS_HOME 建立與設計圖相同的範例資料")
     parser.add_argument("--home", required=True, help="範例用的 HANDS_HOME；不能是 ~/.hands")
+    parser.add_argument("--sessions", metavar="CLAUDE_CONFIG_DIR", help="另外寫示意對話與處理紀錄（已沉澱的對話）；要用空的資料夾，不能是 ~/.claude")
     args = parser.parse_args(argv)
 
     home = Path(args.home).expanduser().resolve()
@@ -231,6 +236,12 @@ def main(argv: list[str] | None = None) -> int:
     layout = HomeLayout(home)
     if layout.db_path.exists() and count_memories(layout.db_path) > 0:
         return fail(f"{layout.db_path} 已經有成果；範例資料只寫進空的工作庫。")
+    samples = None
+    if args.sessions:
+        try:
+            samples = SampleSessions(Path(args.sessions).expanduser().resolve())
+        except ValueError as exc:
+            return fail(str(exc))
 
     layout.ensure_dirs()
     remote, repo_dir = prepare_sync(home)
@@ -243,14 +254,17 @@ def main(argv: list[str] | None = None) -> int:
     if not layout.db_path.exists():
         schema.initialize(layout.db_path)
 
+    if samples:
+        samples.write()  # 本機遠端建好之後才寫，失敗時不會留下寫了一半的示意對話
     core = HandsCore(layout.db_path)
     for number, (kind, domain) in enumerate(filler_pairs(), start=1):
-        core.create(filler(number, kind, domain))
+        core.create(filler(number, kind, domain, samples.filler_source if samples else source))
 
     created = []
     for index, card in enumerate(MOCKUP_CARDS, start=1):
         time.sleep(0.02)  # 讓更新時間有先後，清單順序才和設計圖相同
-        result = core.create({**card, "request_id": str(uuid.uuid4()), "sources": [source(900 + index)]})
+        origin = samples.card_source(index) if samples else source(900 + index)
+        result = core.create({**card, "request_id": str(uuid.uuid4()), "sources": [origin]})
         created.append(result["id"])
 
     backup_id = created[-1]
@@ -267,12 +281,21 @@ def main(argv: list[str] | None = None) -> int:
     for _ in range(TASK_READS):
         core.get({"ids": [backup_id], "purpose": "task", "request_id": str(uuid.uuid4())})
 
+    counts = None
+    if samples:
+        samples.record(core)
+        counts = samples.check(core)
+
     total = count_memories(layout.db_path)
     print(f"範例資料已建立：{total} 筆成果。")
     print(f"HANDS_HOME：{home}")
     print(f"本機遠端：{remote}")
     print(f"「{MOCKUP_CARDS[-1]['title']}」：{backup_id}（第 2 版，任務讀取 {TASK_READS} 次）")
     print(f"啟動畫面：hands ui --home \"{home}\" --no-open")
+    if counts:
+        print(f"已沉澱的對話：{counts['all']} 段（有新訊息 {counts['new_messages']}、沒有新訊息 {counts['no_new']}、"
+              f"紀錄檔已不在 {counts['file_missing']}、無法判斷 {counts['unknown']}）")
+        print(f"CLAUDE_CONFIG_DIR：{samples.root}（啟動服務前設成這個資料夾）")
     return 0
 
 
