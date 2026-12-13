@@ -132,8 +132,9 @@ def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, script
     assert '<html lang="zh-Hant">' in html and '<title data-i18n="app.title">hands 成果瀏覽</title>' in html
     assert '<span class="brand-name">Neuron Hands</span>' in html
     # 深淺色與介面語言的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3、第 15 節）。
-    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/js/lang.js", "/ui/app.css", "/ui/js/main.js"]
-    assert '<script src="/ui/js/theme.js"></script>' in html and '<script src="/ui/js/lang.js"></script>' in html
+    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/js/lang.js", "/ui/js/layout.js", "/ui/app.css", "/ui/js/main.js"]
+    for head in ("theme", "lang", "layout"):
+        assert f'<script src="/ui/js/{head}.js"></script>' in html, head
     assert '<script type="module" src="/ui/js/main.js">' in html
     for plain in ("theme", "lang"):
         assert "export " not in scripts[plain] and "import " not in scripts[plain], plain
@@ -225,6 +226,45 @@ def test_sidebar_lists_keep_the_sidebar_width(client, scripts):
     assert 'className: "nav-label", title: label' in scripts["sidebar"]
 
 
+def test_sidebar_width_can_be_dragged(client, scripts):
+    # 側欄右邊的線可以拖拉（0.3.4）：layout.js 在畫面畫出來之前套用記住的寬度，sidebar.js 處理拖拉、按兩下與鍵盤。
+    # 只有寬版的三欄有這條線；寬度用 CSSOM 設定，不用 style 屬性（CSP）。
+    html = client.get("/").text
+    assert 'id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-controls="sidebar" tabindex="0"' in html
+    css = client.get("/ui/app.css").text
+    assert "grid-template-columns: var(--sidebar-w, 248px) 424px minmax(0, 1fr);" in css
+    drawer = css[css.index("@media (max-width: 1199px)") :]
+    assert ".sidebar-resizer {\n    display: none;" in drawer[: drawer.index("\n}\n")]
+    assert 'style.setProperty("--sidebar-w"' in scripts["layout"]
+    for event in ("pointerdown", "pointermove", "pointerup", "dblclick", "keydown", "setPointerCapture"):
+        assert event in scripts["sidebar"], event
+
+
+def test_info_labels_share_one_column_that_fits_the_longest_label(client):
+    # 資訊卡的標籤欄（0.3.4）：各列共用卡片的欄（subgrid），欄寬是最長的標籤，至少 112px；窄的時候標籤在上、值在下。
+    css = client.get("/ui/app.css").text
+    card = css[css.index("\n.info-card {") :]
+    assert "grid-template-columns: minmax(112px, max-content) minmax(0, 1fr);" in card[: card.index("}")]
+    row = css[css.index("\n.info-row {") :]
+    row = row[: row.index("}")]
+    assert "grid-column: 1 / -1;" in row and row.index("112px minmax(0, 1fr)") < row.index("grid-template-columns: subgrid;")
+    narrow = css[css.index("@container (max-width: 559px)") :]
+    assert ".info-card,\n  .info-row {\n    grid-template-columns: minmax(0, 1fr);" in narrow
+
+
+def test_header_shows_the_tool_version(client, scripts):
+    # 名稱旁顯示工具版本（0.3.4）：來自 GET /v1/about，讀不到時不顯示；未滿 900px 時和快捷鍵提示一起收起。
+    html = client.get("/").text
+    assert '<span class="brand-version" id="brand-version" hidden></span>' in html
+    assert "renderVersion(about);" in scripts["main"] and 'box.hidden = !version;' in scripts["header"]
+    css = client.get("/ui/app.css").text
+    narrow = css[css.index("@media (max-width: 899px)") :]
+    assert ".shortcut,\n  .brand-version {\n    display: none;" in narrow
+    # 搜尋框太窄時，提示文字結尾換成「…」。
+    search = css[css.index(".global-search input,\n.list-search input {") :]
+    assert "text-overflow: ellipsis;" in search[: search.index("}")]
+
+
 def test_stored_text_keeps_its_font_in_every_language(client, scripts):
     # 資料照原文顯示（0.3.4）：日文、韓文的介面字型只給介面用，成果與對話的內容一律用 --font-data，
     # 中文的資料不會被畫成日文、韓文的字形。
@@ -235,6 +275,12 @@ def test_stored_text_keeps_its_font_in_every_language(client, scripts):
     for selector in (".card-title", ".card-summary", ".detail-title", ".info-bullets", ".keyword", ".md", ".source-title", ".session-memory-title"):
         assert f"\n{selector}," in block or f"\n{selector} {{" in block, selector
     assert "font-family: var(--font-data);" in block
+    # 換行也不跟著介面語言換：日文介面照詞組換行、韓文介面不在字中間換行，資料改回一般的換行。
+    assert "word-break: normal;" in block
+    for lang, rule in (("ja", "word-break: auto-phrase;"), ("ko", "word-break: keep-all;")):
+        root = css[css.index(f":root:lang({lang}) {{") :]
+        root = root[: root.index("}")]
+        assert rule in root and "overflow-wrap: break-word;" in root, lang
     # 等寬字型後面要接字型時用 --mono-latin：--mono 結尾的泛用 monospace 會先對到有漢字的字型。
     assert "var(--mono), var(" not in css
     assert '"info-text data-text"' in scripts["detail"] and '"prompt-text data-text"' in scripts["detail"]
@@ -251,7 +297,7 @@ def test_detail_shows_the_suggested_prompt_with_a_copy_button(client, scripts):
 
 def test_page_lists_distilled_sessions(client, scripts):
     html = client.get("/").text
-    for marker in ('id="nav-sessions"', ">沉澱紀錄<", 'id="session-view"', 'id="session-status"', 'id="session-list"', 'id="session-more"'):
+    for marker in ('id="nav-sessions" aria-label="沉澱紀錄"', 'id="session-view"', 'id="session-status"', 'id="session-list"', 'id="session-more"'):
         assert marker in html, marker
     # 對話的清單與詳情只用 GET；有新訊息時提供可以複製的 prompt，畫面本身不觸發沉澱。
     assert "/v1/sessions" in scripts["api"] and "method:" not in scripts["sessions"]

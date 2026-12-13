@@ -28,10 +28,18 @@ export const MESSAGES = {
     ko: "제목, 요약, 본문 검색…",
   },
   "top.searchLabel": { "zh-Hant": "搜尋成果", en: "Search memories", ja: "ナレッジを検索", ko: "지식 검색" },
+  "top.version": { "zh-Hant": "工具版本 {version}", en: "Tool version {version}", ja: "ツールのバージョン {version}", ko: "도구 버전 {version}" },
   "top.sync": { "zh-Hant": "同步狀態", en: "Sync status", ja: "同期状態", ko: "동기화 상태" },
 
   // ---------------------------------------------------------------- 側欄
   "nav.sidebar": { "zh-Hant": "側欄", en: "Sidebar", ja: "サイドバー", ko: "사이드바" },
+  "nav.resize": { "zh-Hant": "調整側欄寬度", en: "Resize sidebar", ja: "サイドバーの幅を調整", ko: "사이드바 너비 조정" },
+  "nav.resizeTip": {
+    "zh-Hant": "拖拉可調整側欄寬度，按兩下回到預設寬度",
+    en: "Drag to resize the sidebar. Double-click to reset.",
+    ja: "ドラッグしてサイドバーの幅を調整します。ダブルクリックで元の幅に戻ります。",
+    ko: "드래그해 사이드바 너비를 조정합니다. 두 번 클릭하면 기본 너비로 돌아갑니다.",
+  },
   "nav.browse": { "zh-Hant": "瀏覽", en: "Browse", ja: "閲覧", ko: "탐색" },
   "nav.home": { "zh-Hant": "成果庫", en: "Library", ja: "ライブラリ", ko: "라이브러리" },
   "nav.byKind": { "zh-Hant": "依類型瀏覽", en: "By type", ja: "種類別", ko: "유형별" },

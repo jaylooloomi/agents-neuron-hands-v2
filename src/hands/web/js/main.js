@@ -4,7 +4,7 @@
 import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSession, getSync, listSessions } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { el } from "./dom.js";
-import { closeAccountMenu, initHeader, renderAccount, startSync } from "./header.js";
+import { closeAccountMenu, initHeader, renderAccount, renderVersion, startSync } from "./header.js";
 import { applyStatic, t } from "./i18n.js";
 import { hydrateIcons } from "./icons.js";
 import { KIND_ORDER, KINDS } from "./labels.js";
@@ -19,7 +19,7 @@ import {
   renderSessionEmpty,
   renderSessionFilter,
 } from "./sessions.js";
-import { domainOptions, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
+import { domainOptions, initSidebarResize, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
 import { parseRoute, sessionHash, sessionKey, sessionLabel } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
@@ -448,6 +448,7 @@ async function loadAbout() {
   if (seq !== state.aboutSeq) return;
   renderAbout(about);
   renderAccount(about);
+  renderVersion(about);
 }
 
 // ------------------------------------------------------------------ 事件與啟動
@@ -523,6 +524,7 @@ function start() {
     onSettings: panels.openSettings,
   });
   $("kind").append(...KIND_ORDER.map((kind) => el("option", { value: kind, text: KINDS[kind].label })));
+  initSidebarResize();
   bindEvents();
   drawFilters();
   loadOverview();

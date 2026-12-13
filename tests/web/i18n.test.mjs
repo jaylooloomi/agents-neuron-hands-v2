@@ -170,7 +170,7 @@ const SOURCES = Object.fromEntries(
     .map((name) => [name, code(readFileSync(new URL(name, JS_DIR), "utf8"))]),
 );
 // 像鍵名的字串（a.b 形式）裡，這幾個不是字典的鍵：localStorage 與 sessionStorage 的鍵、選擇器、網域。
-const NOT_KEYS = new Set(["hands.lang", "hands.theme", "hands.reopen", "a.card", "github.com"]);
+const NOT_KEYS = new Set(["hands.lang", "hands.theme", "hands.reopen", "hands.sidebar", "a.card", "github.com"]);
 // 組合出來的鍵：內建領域（labels.js 的 domainLabel）與錯誤代碼（text.js 的 apiErrorMessage）。
 const PREFIXES = ["domain.", "error.code."];
 const PAGE_KEYS = [
@@ -180,7 +180,7 @@ const PAGE_KEYS = [
 
 test("程式裡像鍵名的字串都在字典裡", () => {
   // 19 個模組，扣掉字典本身。
-  assert.equal(Object.keys(SOURCES).length, 18, Object.keys(SOURCES).join(","));
+  assert.equal(Object.keys(SOURCES).length, 19, Object.keys(SOURCES).join(","));
   for (const [name, source] of Object.entries(SOURCES)) {
     for (const [, key] of source.matchAll(/"([a-z]+(?:\.[a-zA-Z_]+)+)"/g)) {
       if (!NOT_KEYS.has(key)) assert.ok(MESSAGES[key], `${name}：字典裡沒有 ${key}`);

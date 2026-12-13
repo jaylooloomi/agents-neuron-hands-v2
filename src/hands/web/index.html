@@ -8,6 +8,7 @@
 <link rel="icon" href="data:,">
 <script src="/ui/js/theme.js"></script>
 <script src="/ui/js/lang.js"></script>
+<script src="/ui/js/layout.js"></script>
 <link rel="stylesheet" href="/ui/app.css">
 <script type="module" src="/ui/js/main.js"></script>
 </head>
@@ -21,6 +22,7 @@
       <span class="brand-logo" id="brand-logo"></span>
       <span class="brand-name">Neuron Hands</span>
       <span class="brand-tag">v2</span>
+      <span class="brand-version" id="brand-version" hidden></span>
     </div>
     <span class="brand-divider" aria-hidden="true"></span>
     <p class="tagline" title="個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）" data-i18n="app.tagline" data-i18n-attr="title:app.tagline">個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）</p>
@@ -50,6 +52,7 @@
         <button type="button" class="nav-item nav-home" id="nav-home">
           <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label" data-i18n="nav.home">成果庫</span>
         </button>
+        <ul class="nav-list" id="nav-sessions" aria-label="沉澱紀錄" data-i18n-attr="aria-label:nav.log"></ul>
         <h2 class="nav-heading" id="nav-kinds-heading" data-i18n="nav.byKind">依類型瀏覽</h2>
         <ul class="nav-list" id="nav-kinds" aria-labelledby="nav-kinds-heading"></ul>
         <hr class="nav-divider">
@@ -63,9 +66,6 @@
             <span class="tip" role="tooltip" id="disabled-tip" data-i18n="nav.includeDisabledTip">勾選後，也列出已停用（被取代或過時）的成果</span>
           </span>
         </div>
-        <hr class="nav-divider">
-        <h2 class="nav-heading" id="nav-sessions-heading" data-i18n="nav.log">沉澱紀錄</h2>
-        <ul class="nav-list" id="nav-sessions" aria-labelledby="nav-sessions-heading"></ul>
       </nav>
       <div class="sidebar-foot">
         <div class="foot-field">
@@ -90,6 +90,7 @@
         </div>
       </div>
     </aside>
+    <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-controls="sidebar" tabindex="0" aria-label="調整側欄寬度" title="拖拉可調整側欄寬度，按兩下回到預設寬度" data-i18n-attr="aria-label:nav.resize title:nav.resizeTip"></div>
     <div class="scrim" id="scrim" hidden></div>
     <section class="list-pane" id="list-pane" aria-label="成果清單" data-i18n-attr="aria-label:list.pane">
       <h2 class="pane-title" id="pane-title" data-i18n="list.title">搜尋與篩選</h2>

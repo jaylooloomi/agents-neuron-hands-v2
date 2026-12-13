@@ -31,6 +31,7 @@ SECURITY_HEADERS = {
 JS_MODULES = (
     "theme",
     "lang",
+    "layout",
     "main",
     "api",
     "dom",

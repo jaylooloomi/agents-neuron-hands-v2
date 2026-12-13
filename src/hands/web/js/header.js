@@ -32,6 +32,17 @@ export function initHeader({ onShortcut, onSettings }) {
 
 // 頂部放不下時（語言的文字比較長，或同步狀態的文字比較長），同步狀態只留圖示，和窄畫面一樣；
 // 狀態文字改放在提示框的第一行（0.3.4）。先拿掉 data-compact 量一次，放不下才加回去。
+// 工具版本（0.3.4）：名稱旁顯示 GET /v1/about 的版本，滑鼠移上去說明是工具版本；讀不到時不顯示。
+export function renderVersion(about) {
+  const box = $("brand-version");
+  const version = about && about.version ? String(about.version) : "";
+  box.textContent = version;
+  box.hidden = !version;
+  if (version) box.title = t("top.version", { version });
+  else box.removeAttribute("title");
+  fitTopbar();
+}
+
 export function fitTopbar() {
   const bar = document.querySelector(".topbar");
   delete bar.dataset.compact;
