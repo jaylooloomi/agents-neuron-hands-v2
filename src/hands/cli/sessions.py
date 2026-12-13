@@ -28,6 +28,9 @@ HANDS_HOME/tmp/render-cache；從 offset 0 讀時依 fingerprint 判斷是否重
 精簡讀法（--brief）：只列對話文字，給轉換後仍有數十萬字以上的 session 用。使用者訊息與其他 session 的訊息全文保留；
 助手文字每則最多 BRIEF_TEXT_LIMIT 字；略過工具呼叫與工具結果；與原文重疊的壓縮摘要只留編號。
 只有工具呼叫的助手訊息不列出，但照樣編號，#N 與完整讀法相同（成果的來源位置依賴它）。
+
+從某個時間之後讀（--after，0.3.3）：重新沉澱時只讀上次沉澱點之後的訊息。轉換時記下每則訊息（#N 與 #N.k）在全文的位置
+與條目的原始時間（marks，到毫秒），從第一則時間晚於 --after 的訊息開始；#N 編號不變，前文可以用 --offset 0 讀。
 """
 
 from __future__ import annotations
@@ -42,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from .. import __version__
-from ..core.transcripts import AGENT_TOOL, encode_project, projects_root, user_text
+from ..core.transcripts import AGENT_TOOL, encode_project, parse_time, projects_root, user_text
 from ..core.transcripts import cross_session as _cross_session
 from ..core.transcripts import entries as _entries
 from ..core.transcripts import text_of as _text_of
@@ -51,7 +54,7 @@ from ..errors import InvalidInput, NotFound
 TOOL_RESULT_LIMIT = 400
 TOOL_INPUT_LIMIT = 300
 BRIEF_TEXT_LIMIT = 1500  # 精簡讀法中，助手文字每則最多幾字
-RENDER_FORMAT = 1  # 轉換輸出的格式版本；改變 render 的輸出時調高，讓舊快取失效
+RENDER_FORMAT = 2  # 轉換輸出的格式版本；改變 render 的輸出時調高，讓舊快取失效（2：加上 marks）
 CACHE_MAX_AGE = 3 * 24 * 3600  # 快取檔超過 3 天沒用到就刪除
 SNAPSHOT_MAX_AGE = 6 * 3600  # 從 offset > 0 繼續讀時，沿用多久以內的轉換（紀錄檔在那之後的新增不讀）
 
@@ -221,10 +224,18 @@ def render(
     max_bytes: int | None = 24000,
     brief: bool = False,
     cache_dir: Path | None = None,
+    after: str | None = None,
 ) -> dict[str, Any]:
-    """轉換一個 session 並取一頁。給 cache_dir 時沿用快取的轉換結果，翻頁不必重新解析整個紀錄檔。"""
+    """轉換一個 session 並取一頁。給 cache_dir 時沿用快取的轉換結果，翻頁不必重新解析整個紀錄檔。
+
+    after：從 offset 0 讀時，改從第一則時間晚於 after 的訊息開始；沒有這樣的訊息時回傳空頁（after_found 是 False）。
+    offset > 0 時以 offset 為準，照常翻頁。
+    """
     if offset < 0 or max_chars < 1 or (max_bytes is not None and max_bytes < 0):
         raise InvalidInput("render 的 offset 不能是負數，max_chars 至少 1，max_bytes 不能是負數（0 表示不限）")
+    moment = parse_time(after) if after is not None else None
+    if after is not None and moment is None:
+        raise InvalidInput(f"--after 需要 ISO 時間，例如 2026-12-13T05:25:31.123Z（v1/sessions 的 since）：{after}")
     path = resolve(target, cwd)
     if cache_dir is not None:
         converted = _cached_convert(path, brief, cache_dir, offset)
@@ -232,6 +243,11 @@ def render(
         converted = _convert(path, brief)
         converted.update(converted=time.time(), grown=False)
     text = converted["text"]
+    after_offset = after_found = None
+    if moment is not None and offset == 0:
+        after_offset = next((pos for pos, when in converted["marks"] if (t := parse_time(when)) is not None and t > moment), None)
+        after_found = after_offset is not None
+        offset = after_offset if after_found else len(text)
     chunk = _page(text, offset, max_chars, max_bytes)
     end = offset + len(chunk)
     next_offset = end if end < len(text) else None
@@ -248,6 +264,9 @@ def render(
         "stats": converted["stats"],
         "converted_at": _iso(converted["converted"]),
         "grown": converted["grown"],
+        "after": after,
+        "after_offset": after_offset,
+        "after_found": after_found,
         "text": chunk,
     }
 
@@ -315,6 +334,7 @@ def _usable(cached: Any, version: str) -> bool:
         and isinstance(cached.get("converted"), (int, float))
         and isinstance(cached.get("turns"), int)
         and isinstance(cached.get("stats"), dict)
+        and isinstance(cached.get("marks"), list)
         and "title" in cached
     )
 
@@ -352,6 +372,13 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
         "unrecognized": 0,
     }
     title = None
+    at: Any = None  # 目前條目的原始時間
+    marks: list[tuple[int, Any]] = []  # （lines 的序號, 原始時間）：每則訊息的開頭，給 --after 找起點
+
+    def add_message(text: str) -> None:
+        """一則訊息（#N 或 #N.k）：記下它在 lines 的序號與條目時間。"""
+        marks.append((len(lines), at))
+        lines.append(text)
 
     def sub_label() -> str:
         """#N.k：掛在前一個 #N 之下的附加項目（進度說明、其他 session 的訊息），不影響既有編號。"""
@@ -364,6 +391,7 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
     compacted_at = ""  # 最近一個 compact_boundary 的時間：預先產生的摘要，條目時間早於實際套用壓縮的時間
     for entry in _entries(path):
         kind = entry.get("type")
+        at = entry.get("timestamp")
         if kind == "custom-title":
             title = entry.get("customTitle") or title
             continue
@@ -382,7 +410,7 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
             cross = _cross_session(entry)
             if cross is not None:
                 stats["cross_session"] += 1
-                lines.append(f"\n{sub_label()} 其他 session 傳來的訊息（來自 {cross[0]}） {stamp}\n{cross[1]}")
+                add_message(f"\n{sub_label()} 其他 session 傳來的訊息（來自 {cross[0]}） {stamp}\n{cross[1]}")
                 continue
             if entry.get("isMeta"):
                 continue
@@ -402,13 +430,13 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
                 turn += 1
                 if brief and overlapping_summary:
                     stats["compact_omitted"] += 1
-                    lines.append(f"\n#{turn} [宿主壓縮摘要：與原文重疊，精簡讀法只留編號] {when}")
+                    add_message(f"\n#{turn} [宿主壓縮摘要：與原文重疊，精簡讀法只留編號] {when}")
                     continue
-                lines.append(f"\n#{turn} [{label}] {when}\n{_text_of(content).strip()}")
+                add_message(f"\n#{turn} [{label}] {when}\n{_text_of(content).strip()}")
                 continue
             if isinstance(content, str):
                 turn += 1
-                lines.append(f"\n#{turn} 使用者 {stamp}\n{content.strip()}")
+                add_message(f"\n#{turn} 使用者 {stamp}\n{content.strip()}")
                 continue
             if isinstance(content, list):
                 texts, results = [], []
@@ -424,7 +452,7 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
                         results.append(f"[工具結果{mark}] {_clip(value, TOOL_RESULT_LIMIT)}")
                 if texts:
                     turn += 1
-                    lines.append(f"\n#{turn} 使用者 {stamp}\n" + "\n".join(t.strip() for t in texts))
+                    add_message(f"\n#{turn} 使用者 {stamp}\n" + "\n".join(t.strip() for t in texts))
                 stats["tool_results"] += len(results)
                 if not brief:
                     lines.extend(results)
@@ -460,14 +488,14 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
             stats["narration"] += 1
             if brief:
                 note = _clip(note, BRIEF_TEXT_LIMIT)
-            lines.append(f"\n{sub_label()} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
+            add_message(f"\n{sub_label()} 助手進度說明（宿主保存的改寫摘要，非原文） {stamp}\n{note}")
         if parts:
             # 只有工具呼叫的訊息在精簡讀法中不列出，但照樣編號：#N 與完整讀法相同。
             turn += 1
             if not brief:
-                lines.append(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
+                add_message(f"\n#{turn} 助手 {stamp}\n" + "\n".join(parts))
             elif texts:
-                lines.append(f"\n#{turn} 助手 {stamp}\n" + _clip("\n".join(texts), BRIEF_TEXT_LIMIT))
+                add_message(f"\n#{turn} 助手 {stamp}\n" + _clip("\n".join(texts), BRIEF_TEXT_LIMIT))
     overlapping = stats["compact_summaries"] - stats["compact_without_original"]
     if brief:
         reading = (
@@ -503,4 +531,9 @@ def _convert(path: Path, brief: bool) -> dict[str, Any]:
             else ""
         )
     )
-    return {"title": title, "turns": turn, "stats": stats, "text": header + "\n" + "\n".join(lines)}
+    starts, position = [], len(header) + 1
+    for item in lines:
+        starts.append(position)
+        position += len(item) + 1
+    located = [[starts[index], when] for index, when in marks if isinstance(when, str) and when]
+    return {"title": title, "turns": turn, "stats": stats, "marks": located, "text": header + "\n" + "\n".join(lines)}
