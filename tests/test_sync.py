@@ -230,3 +230,14 @@ def test_recognize_rules(tmp_path, data_repo, remote):
     (junk / "a.txt").write_text("x", encoding="utf-8")
     assert repo.recognize(junk, str(remote))["state"] == "unrecognized"
     assert repo.recognize(data_repo, str(remote))["state"] == "repo"
+
+
+def test_status_reports_only_the_remote_host(db_path, data_repo, tmp_path):
+    # 本機 bare 遠端沒有主機；改成其他網址後只回報主機名稱（只讀網址，不推送）。
+    assert make_worker(db_path, data_repo, tmp_path).status()["remote_host"] is None
+    run(data_repo, "remote", "set-url", "origin", "https://user:s3cret-token@git.example.com/acme/hands-memory.git")
+    status = make_worker(db_path, data_repo, tmp_path).status()
+    assert status["remote_host"] == "git.example.com"
+    assert "s3cret" not in repr(status)
+    run(data_repo, "remote", "set-url", "origin", "https://github.com/acme/hands-memory.git")
+    assert make_worker(db_path, data_repo, tmp_path).status()["remote_host"] == "github.com"

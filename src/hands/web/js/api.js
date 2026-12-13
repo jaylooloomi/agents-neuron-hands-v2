@@ -57,6 +57,12 @@ export function getRevisions(id) {
   return api(`/v1/memories/${encodeURIComponent(id)}/revisions`);
 }
 
+// 這台電腦的 hands 資訊（版本、工作目錄、本機儲存、資料專案）：只讀 GET /v1/about（frontendspec 13.6）。
+export async function getAbout() {
+  const body = await api("/v1/about");
+  return body.about;
+}
+
 // 頂部同步狀態：只讀 GET /v1/sync，不觸發同步（D1）。
 export async function getSync() {
   const body = await api("/v1/sync");

@@ -2,6 +2,9 @@
 // 不接受 style 屬性（CSP 是 style-src 'self'，動態樣式只用 class）。
 import { icon } from "./icons.js";
 
+// 子節點裡的 null、undefined、false 是「這裡不放東西」，一律略過。
+const present = (child) => child !== undefined && child !== null && child !== false;
+
 // el("a", { className, text, dataset, onClick, 其他屬性 }, ...子節點)；子節點可以是元素、字串或陣列。
 export function el(tag, props, ...children) {
   const node = document.createElement(tag);
@@ -15,8 +18,14 @@ export function el(tag, props, ...children) {
     else node.setAttribute(key, value === true ? "" : String(value));
   }
   for (const child of children.flat(Infinity)) {
-    if (child !== undefined && child !== null && child !== false) node.append(child);
+    if (present(child)) node.append(child);
   }
+  return node;
+}
+
+// 換掉 node 的子節點，規則和 el() 一樣；原生的 replaceChildren 會把 null 變成文字「null」。
+export function fill(node, ...children) {
+  node.replaceChildren(...children.flat(Infinity).filter(present));
   return node;
 }
 

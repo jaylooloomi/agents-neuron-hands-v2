@@ -1,12 +1,13 @@
-// hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md，E59、E60、E61）。
-// 唯讀：只呼叫 v1 讀取 API 與 GET /v1/sync；讀全文用維護讀取，不計任務使用次數。
-import { findMemories, getMemory, getOverview, getRevisions, getSync } from "./api.js";
+// hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md，E59、E60、E61、E63）。
+// 唯讀：只呼叫 v1 讀取 API、GET /v1/sync 與 GET /v1/about；讀全文用維護讀取，不計任務使用次數。
+import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSync } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { el } from "./dom.js";
-import { initHeader, startSync } from "./header.js";
+import { closeAccountMenu, initHeader, renderAccount, startSync } from "./header.js";
 import { hydrateIcons } from "./icons.js";
 import { KIND_ORDER, KINDS } from "./labels.js";
 import { markSelected, renderCards, renderCount, renderEmpty, renderKindCounts } from "./list.js";
+import { initPanels, renderAbout } from "./panels.js";
 import { domainOptions, renderSidebar } from "./sidebar.js";
 
 const $ = (id) => document.getElementById(id);
@@ -27,6 +28,7 @@ const state = {
   next: null,
   listSeq: 0,
   detailSeq: 0,
+  aboutSeq: 0,
   loadingMore: false,
   firstList: true,
   fromList: false,
@@ -263,6 +265,22 @@ function setDrawer(open) {
   else if (DRAWER.matches) $("drawer-toggle").focus();
 }
 
+// ------------------------------------------------------------------ 這台電腦的 hands（左下角、設定視窗、帳號）
+
+// 啟動時讀一次，打開設定視窗時再讀一次；晚回來的舊結果不蓋掉新的。
+async function loadAbout() {
+  const seq = ++state.aboutSeq;
+  let about = null;
+  try {
+    about = await getAbout();
+  } catch (error) {
+    about = null;
+  }
+  if (seq !== state.aboutSeq) return;
+  renderAbout(about);
+  renderAccount(about);
+}
+
 // ------------------------------------------------------------------ 事件與啟動
 
 function bindEvents() {
@@ -307,8 +325,11 @@ function bindEvents() {
   $("back").addEventListener("click", backToList);
   $("drawer-toggle").addEventListener("click", () => setDrawer(!drawerOpen()));
   $("scrim").addEventListener("click", () => setDrawer(false));
+  // Esc：視窗自己會關（<dialog>）；沒有視窗時先收帳號面板，再關抽屜。
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && drawerOpen()) setDrawer(false);
+    if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+    if (closeAccountMenu({ focus: true })) return;
+    if (drawerOpen()) setDrawer(false);
   });
   DRAWER.addEventListener("change", () => {
     if (!DRAWER.matches) setDrawer(false);
@@ -318,12 +339,14 @@ function bindEvents() {
 
 function start() {
   hydrateIcons(document.body);
+  const panels = initPanels({ onOpenSettings: loadAbout });
   initHeader({
     onShortcut: () => {
       setDrawer(false);
       $("global-q").focus();
       $("global-q").select();
     },
+    onSettings: panels.openSettings,
   });
   $("kind").append(...KIND_ORDER.map((kind) => el("option", { value: kind, text: KINDS[kind].label })));
   bindEvents();
@@ -331,6 +354,7 @@ function start() {
   loadOverview();
   loadList();
   startSync(getSync);
+  loadAbout();
   showDetail(selectedHash());
 }
 

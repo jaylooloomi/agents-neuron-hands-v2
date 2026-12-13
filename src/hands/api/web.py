@@ -26,8 +26,10 @@ SECURITY_HEADERS = {
     "Cache-Control": "no-store",
 }
 
-# 頁面用到的 JS 模組（src/hands/web/js/）；新增模組時要加在這裡，測試會檢查清單與檔案一致。
+# 頁面用到的 JS 檔案（src/hands/web/js/）；新增檔案時要加在這裡，測試會檢查清單與檔案一致。
+# theme.js 是 <head> 裡的一般 script（在畫面畫出來之前套用深淺色），其他都是 ES 模組。
 JS_MODULES = (
+    "theme",
     "main",
     "api",
     "dom",
@@ -40,6 +42,7 @@ JS_MODULES = (
     "detail",
     "markdown",
     "highlight",
+    "panels",
 )
 
 # 路徑 → (套件內的檔名, media type)。清單寫死，沒有路徑參數；清單外的路徑一律 404。

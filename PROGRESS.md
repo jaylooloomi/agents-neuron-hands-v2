@@ -3,7 +3,7 @@
 這份紀錄供 context 壓縮或換 Agent 後接續，不是沉澱成果。
 
 - 規格：以 `docs/` 的 planning 為準（交接版本：docs/ 頂層 MD 與 images/，commit 5c068b0）。
-- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E62）。
+- 工程決策：[docs/dev/engineering-decisions.md](docs/dev/engineering-decisions.md)（E01–E63）。
 - 驗收證據：[docs/dev/evidence/](docs/dev/evidence/README.md)。
 - 風險清單：[docs/dev/risks.md](docs/dev/risks.md)。
 - 分支：`feature/hands-v2`。使用者已授權（2026-12-10）：以規劃交接 commit 5c068b0 建立 main、推送兩個分支並開 PR；宿主驗收通過、證據寫好後由開發 Agent 合併。已合併到 main 的 PR（日期，merge commit）：
@@ -19,8 +19,10 @@
   - PR #10（2026-12-13，`c31e4b0`）：0.3.0，建議 prompt 欄位；網頁畫面只顯示 SQLite 的資料。
   - PR #11（2026-12-13，`104d435`）：文件，正式環境更新到 0.3.0 的結果與證據。
   - PR #12（2026-12-13，`7fc6ede`）：0.3.1，網頁畫面改版成三欄工作台；bootstrap 安裝前清掉 `build/lib`（E62）。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 195 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62）。
-- 工具版本：0.3.1（schema 3，API v1）。PR #12 已合併到 main（`7fc6ede`），正式環境在 2026-12-13 更新到 0.3.1（見「下一步」7）。
+  - PR #13（2026-12-13，`16a100f`）：文件，正式環境更新到 0.3.1 的結果與證據。
+  - PR #14（2026-12-13，`eb4c23a`）：文件，使用者確認 0.3.1 的複製按鈕可以複製。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 219 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62；名稱、右上角與左下角 24 項，Node 測試增加到 39 個，見 E63）。
+- 工具版本：`feature/hands-v2` 是 0.3.2（schema 3，API v1）。使用者已確認，已推送並開 PR，還沒合併（見「下一步」8）。main 與正式環境是 0.3.1：PR #12 已合併（`7fc6ede`），正式環境在 2026-12-13 更新（見「下一步」7）。
 - 最後更新：2026-12-13。
 
 ## 交付對照（S01–S09）
@@ -77,6 +79,7 @@
 | 建議 prompt（2026-12-12） | 流程與經驗多一個「建議 prompt」欄位，新增時必填，遇到相同情況時讓 AI Agent 直接參考；網頁畫面只顯示 SQLite 裡的資料，頂部只留成果筆數；版面小改，清單與篩選維持現狀 | 0.3.0，E60，[設計](docs/dev/specs/2026-12-12-suggested-prompt-design.md)。skills 不在 SQLite，所以畫面不顯示。已在 `feature/hands-v2` 實作，通過測試、遷移演練與瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-suggested-prompt.md)）；使用者同意推送、合併並更新正式安裝；以 PR #10 合併（`c31e4b0`），正式環境在 2026-12-13 更新到 0.3.0（[evidence](docs/dev/evidence/2026-12-13-update-0.3.0.md)） |
 | 既有成果補建議 prompt（2026-12-13） | 先看 3 筆樣本；同意寫法後，照這個寫法補完全部 | 依 hands-organize 的「補建議 prompt」，111 筆啟用中的流程與經驗都已補上，每筆多一個版本（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)） |
 | 網頁畫面改版（2026-12-13） | 照設計圖完整復刻三欄工作台；frontendspec 第 9 節的 8 個決定全部照建議；同意下載 34 個指定的 Lucide 圖示 | 0.3.1，E61、E62（[規格](docs/dev/specs/frontendspec.md)、[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。使用者看過並排截圖後同意通過，並同意推送、開 PR，再同意合併並更新正式環境（2026-12-13） |
+| 名稱、右上角與左下角（2026-12-13） | 名稱改成「First Hands」；右上角加上「GitHub 已同步」、設定與帳號，左下角加上介面語言、深淺色、設定、說明與本機儲存，照三張參考圖；frontendspec 第 13 節的 7 題全部照建議；同意下載 Lucide 4 個圖示與 Octicons 的 GitHub 標誌 | 0.3.2，E63（[規格](docs/dev/specs/frontendspec.md) 第 13 節、[evidence](docs/dev/evidence/2026-12-13-header-sidebar-panels.md)）。Q7「已沉澱的對話」延到下一版。使用者看過並排截圖後同意通過，並同意推送、開 PR（2026-12-13）；合併與更新正式環境要另外同意 |
 
 ## 目前失敗與風險
 
@@ -116,3 +119,8 @@
    - 打包檢查發現 setuptools 會把已刪除的 `web/app.js` 從 `build/lib` 再打包進去，正式環境的 runtime 也有這個舊檔；bootstrap 改成安裝前先清掉（E62）。更新正式環境時已清掉，runtime 不再有這個檔案。
    - 合併前，PR #12 的自動審查指出捲到底自動載入的兩個問題：換篩選時沿用舊清單的位置、下一頁失敗時不停重送。已修正並實測（`257d05a`）；GitHub 上的兩則審查意見沒有回覆。
    - 使用者看過和設計圖的並排截圖，同意通過，並同意推送、開 PR、合併與更新正式環境（2026-12-13）。使用者在正式環境用自己的瀏覽器試按複製按鈕，確認可以複製（2026-12-13；內建瀏覽器不允許寫入剪貼簿，所以由使用者試）。
+8. 名稱、右上角與左下角（0.3.2，E63）：使用者在 2026-12-13 給三張參考圖，frontendspec 第 13 節的 7 題全部照建議，並要求名稱改成「First Hands」。
+   - 已在 `feature/hands-v2` 實作（5dc9696、4e71ddf、39dd0d0，以及文件與版本號的提交），通過測試與隔離環境的瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-header-sidebar-panels.md)）。
+   - 實作時另外修正 0.3.1 的一個問題：同步狀態讀不到時，頂部多顯示「null」。
+   - 使用者看過並排截圖後同意通過，並同意推送、開 PR（2026-12-13）。合併與更新正式環境要另外同意。
+   - 下一版（0.3.3）：已沉澱對話的檢視（Q7），並讓 hands-distill 也記錄處理過的對話。skill 的改動要在新的對話驗證。

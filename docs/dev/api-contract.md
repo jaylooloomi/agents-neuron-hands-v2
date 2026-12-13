@@ -1,4 +1,4 @@
-# hands 本機 HTTP API 契約（API v1，工具 0.3.1）
+# hands 本機 HTTP API 契約（API v1，工具 0.3.2）
 
 這份是與程式一致的技術契約：`src/hands/api/app.py`、`src/hands/core/`。產品層級的規劃見 [../HTTP-API規劃.md](../HTTP-API規劃.md)；這裡記錄實作時採用的切分與欄位（工程決策 E24–E36）。
 
@@ -6,7 +6,7 @@
 
 - **位址：** `state/service.json` 的 `base_url`。預設 `http://127.0.0.1:48731`，被占用時由系統分配埠。只接受 Host 為 127.0.0.1／localhost／[::1] 的請求，其他回 403 `forbidden_host`。
 - **呼叫方式：** skills 查詢時用 `hands call METHOD v1/<路徑> --stdin`，以 heredoc 送 UTF-8 JSON；寫入與含反斜線的請求先用 Write 工具寫成 UTF-8 檔案，再用 `--file <檔案>` 送出（E44）。這個指令會按需啟動服務並輸出回應 JSON。在 Windows Git Bash 下路徑不要加開頭斜線（E33）。
-- **網頁畫面：** `GET /`、`/ui/app.css` 與 `/ui/js/<模組>.js` 是唯讀網頁畫面的靜態檔，路徑是固定清單（`hands.api.web.JS_MODULES`），清單以外回 404；不屬於 v1 契約，也不列在 OpenAPI。畫面只呼叫本文件的讀取 API：overview、find、get、revisions，以及頂部同步狀態用的 `GET v1/sync`（只讀，不觸發同步）。讀全文用 `purpose: "maintenance"`，不計次（E59、E61）。
+- **網頁畫面：** `GET /`、`/ui/app.css` 與 `/ui/js/<模組>.js` 是唯讀網頁畫面的靜態檔，路徑是固定清單（`hands.api.web.JS_MODULES`），清單以外回 404；不屬於 v1 契約，也不列在 OpenAPI。畫面只呼叫本文件的讀取 API：overview、find、get、revisions，頂部同步狀態用的 `GET v1/sync`（只讀，不觸發同步），以及設定視窗與左下角用的 `GET v1/about`。讀全文用 `purpose: "maintenance"`，不計次（E59、E61、E63）。
 - **請求本文：** UTF-8 JSON 物件。多出的未知欄位一律回 `invalid_input`，並列出可用欄位。
 - **文字欄位：** 除了 tab 與換行（CR 會正規化成換行），不接受其他 C0 控制字元與 U+007F；回 `invalid_input`，`details` 指出欄位與字碼（E42）。
 - **成功回應：** `{"ok": true, ...}`。寫入類回應附 `sync` 摘要：`enabled`、`state`、`scheduled`、`pending_push`、`last_error`、`last_snapshot_data_version`。
@@ -58,6 +58,7 @@
 |---|---|---|
 | `GET v1/health` | — | `version`、`api_version`、`pid`、`schema_version`、`data_version`、`db_ok`、`cache`、`sync` |
 | `GET v1/domains` | — | `items[{id, code, name, status}]` |
+| `GET v1/about` | — | `about`：`version`、`api_version`、`schema_version`、`data_version`、`home`（HANDS_HOME）；`storage`：`home_bytes`（HANDS_HOME 底下的檔案，不含 `runtime/`）、`disk_total_bytes`、`disk_free_bytes`，讀不到時是 `null`；`data_repo`：`path`、`branch`、`remote{host, owner, name}`、`commit_name`（提交快照用的 Git 名稱，沒有 Git 身分時是 hands-sync），沒有設定資料專案時是 `null`。遠端只拆成主機、帳號與儲存庫名稱，不回傳網址與帳密；遠端是本機路徑時 `host`、`owner` 是 `null`。每次請求即時計算（E63） |
 | `GET／POST v1/overview` | `{include_disabled?}` | `total`、`by_kind`、`by_domain`；含停用時另有 `by_status` |
 | `GET／POST v1/find` | `{query?, kind?, domain?, domain_unassigned?, limit?(1–50，預設 10), offset?, include_disabled?}`；`domain_unassigned: true` 只找沒有領域的成果，不能與 `domain` 同時使用（E61） | `items`（摘要欄位：id、title、summary、keywords、kind、domain、applies_when、status、current_revision、updated_at、score）、`total`、`next_offset`、`no_match`、`kind_counts`（四種類型各有幾筆：同樣的關鍵字、領域與停用條件，但不套用 `kind`，E61）、`domain_unassigned` |
 | `POST v1/get` | `{ids[1–50], purpose: "task"\|"maintenance", request_id?}` | `items`（全文＋`suggested_prompt`＋目前版本來源＋關聯）、`not_found`、`unavailable`（停用，任務用途不回傳）、`counted`、`already_counted` |
@@ -110,6 +111,6 @@
 
 | 方法與路徑 | 說明 |
 |---|---|
-| `GET v1/sync?wait=&data_version=` | 同步狀態：`state`（synced／scheduled／running／pending_push／snapshot_failed／behind）、`local_data_version`、`last_snapshot_data_version`、`pending_push`、`last_error_code`（offline／auth／remote_missing／remote_diverged／push_failed）等；`wait`（≤60 秒）會等到快照涵蓋指定資料版本且這一輪推送結束 |
+| `GET v1/sync?wait=&data_version=` | 同步狀態：`state`（synced／scheduled／running／pending_push／snapshot_failed／behind）、`local_data_version`、`last_snapshot_data_version`、`pending_push`、`last_error_code`（offline／auth／remote_missing／remote_diverged／push_failed）、`remote_host`（資料專案 origin 的主機名稱，例如 `github.com`；不含網址、帳密與連接埠；本機路徑或讀不到時是 `null`，E63）等；`wait`（≤60 秒）會等到快照涵蓋指定資料版本且這一輪推送結束 |
 | `POST v1/sync` | 立即安排快照並重試待補推 |
 | `POST v1/admin/shutdown` | 需要 `X-Hands-Token`（`state/service.json` 的 token）；管理 CLI 使用 |

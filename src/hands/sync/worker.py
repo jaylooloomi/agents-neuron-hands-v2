@@ -23,6 +23,8 @@ from .filelock import FileLock
 
 log = logging.getLogger("hands.sync")
 
+_UNSET = object()
+
 SNAPSHOT_PATHS = ["snapshots/hands.sqlite", "snapshots/manifest.json"]
 
 
@@ -96,6 +98,7 @@ class SyncWorker:
         self._backoff = retry_initial
         self._thread: threading.Thread | None = None
         self.on_cycle: Callable[[dict], None] | None = None
+        self._remote_host: Any = _UNSET
 
     # ------------------------------------------------------------------ 公開介面
 
@@ -130,6 +133,16 @@ class SyncWorker:
         if self._thread is not None:
             self._thread.join(timeout)
 
+    def remote_host(self) -> str | None:
+        """資料專案 origin 的主機名稱（例如 github.com），給畫面顯示「GitHub 已同步」用（frontendspec 13.2）。
+
+        只回傳主機名稱，不含網址與帳號密碼；第一次用到時讀一次，之後沿用（改了 origin 要重啟服務）。
+        """
+        if self._remote_host is _UNSET:
+            parts = git.remote_parts(git.remote_url(self.repo_dir, self.remote))
+            self._remote_host = parts["host"] if parts else None
+        return self._remote_host
+
     def status(self) -> dict[str, Any]:
         with self._cond:
             state = asdict(self._state)
@@ -157,6 +170,7 @@ class SyncWorker:
             "repo_dir": str(self.repo_dir),
             "branch": self.branch,
             "push_enabled": self.push_enabled,
+            "remote_host": self.remote_host(),
             "local_data_version": local_version,
             "scheduled": dirty,
             "running": running,
