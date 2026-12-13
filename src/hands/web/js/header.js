@@ -1,5 +1,6 @@
 // 頂部：logo、快捷鍵提示、同步狀態、設定與帳號（frontendspec 5.2、13.2）。
 import { el, fill } from "./dom.js";
+import { t } from "./i18n.js";
 import { icon, logo } from "./icons.js";
 import { describeAccount, describeSync, shortcutLabel } from "./text.js";
 
@@ -35,7 +36,7 @@ export function renderSync(view) {
   shown = key;
   const box = $("sync");
   box.dataset.tone = view.tone;
-  box.setAttribute("aria-label", view.detail ? `${view.label}。${view.detail}` : view.label);
+  box.setAttribute("aria-label", view.detail ? t("sync.aria", { label: view.label, detail: view.detail }) : view.label);
   fill(
     box,
     icon(view.icon, { size: 20, filled: view.filled, className: view.spin ? "spin" : "" }),
@@ -89,10 +90,11 @@ function avatar(account, size) {
   return node;
 }
 
+// 帳號面板的標題與說明（字典的鍵）。
 const HEADS = {
-  local: ["本機遠端", "資料專案的遠端在這台電腦上"],
-  "no-remote": ["沒有遠端", "資料專案沒有設定 origin，快照只提交到這台電腦"],
-  none: ["沒有資料專案", "沒有設定資料專案，成果只存在這台電腦"],
+  local: ["account.local", "account.localNote"],
+  "no-remote": ["account.noRemote", "account.noRemoteNote"],
+  none: ["account.none", "account.noneNote"],
 };
 
 // GET /v1/about 的結果 → 頭像與帳號面板。undefined 是還在讀取，null 是讀取失敗。
@@ -103,13 +105,13 @@ export function renderAccount(about) {
   slot.replaceChildren(...avatar(account, "small").childNodes);
   let title;
   let subtitle;
-  if (about === undefined) [title, subtitle] = ["讀取中…", ""];
-  else if (about === null) [title, subtitle] = ["無法取得帳號資訊", "hands 服務沒有回應"];
-  else if (account.kind === "remote") [title, subtitle] = [account.owner || account.host, `${account.host} 的帳號`];
-  else [title, subtitle] = HEADS[account.kind];
+  if (about === undefined) [title, subtitle] = [t("app.loading"), ""];
+  else if (about === null) [title, subtitle] = [t("account.unavailable"), t("account.noService")];
+  else if (account.kind === "remote") [title, subtitle] = [account.owner || account.host, t("account.on", { host: account.host })];
+  else [title, subtitle] = HEADS[account.kind].map((key) => t(key));
   const rows = [];
-  if (about && account.name) rows.push(["資料專案", account.name]);
-  if (about && account.commitName) rows.push(["快照提交者", account.commitName]);
+  if (about && account.name) rows.push([t("about.dataRepo"), account.name]);
+  if (about && account.commitName) rows.push([t("about.committer"), account.commitName]);
   fill(
     $("account-menu"),
     el(
@@ -125,6 +127,6 @@ export function renderAccount(about) {
           rows.map(([label, value]) => el("div", { className: "account-row" }, el("dt", { text: label }), el("dd", { text: value }))),
         )
       : null,
-    el("p", { className: "account-note", text: "hands 沒有登入；這裡顯示資料專案同步到哪裡。" }),
+    el("p", { className: "account-note", text: t("account.note") }),
   );
 }

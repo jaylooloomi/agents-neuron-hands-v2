@@ -26,6 +26,17 @@ UNSAFE = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eva
 # 介面文字（0.3.4，E65）：中、日、韓文字與全形標點只能出現在字典（messages.js）裡。
 CJK = re.compile(r"[\u1100-\u11ff\u3000-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
 VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+# 介面文字都在 messages.js（0.3.4，E65），其他模組的中文只能寫在註解裡。例外是開發時才會出現的錯誤，
+# 以及 text.js 切句、辨識清單用的中文標點：這些處理的是資料，不是畫面上的文字。
+CJK_IN_CODE = {
+    "dom": {'if (key === "style") throw new Error("不能用 style 屬性，請改用 class");'},
+    "icons": {"if (!shapes) throw new Error(`沒有這個圖示：${name}`);"},
+    "text": {
+        'const PAIRS = { "（": "）", "(": ")", "「": "」", "『": "』", "[": "]", "【": "】", "\u201c": "\u201d", "\u2018": "\u2019" };',
+        'const BREAKS = new Set(["。", "；", ";"]);',
+        "const LIST_MARK = /^(?:[-*+•]\\s+|\\d+[.)]\\s+|\\d+、\\s*)/;",
+    },
+}
 
 
 class UntranslatedText(HTMLParser):
@@ -145,6 +156,22 @@ def test_page_text_goes_through_the_dictionary(client):
     probe = UntranslatedText()
     probe.feed('<p>成果</p><p data-i18n="x">成果</p><b title="成果"></b><option lang="ja">日本語</option>')
     assert probe.found == ["成果", "<b title='成果'>"]
+
+
+def code_lines(source):
+    # 去掉從行首開始的 /* */ 區塊（授權聲明）與整行的 // 註解，留下程式的每一行。
+    source = re.sub(r"^\s*/\*.*?\*/", "", source, flags=re.S | re.M)
+    return [line.strip() for line in source.splitlines() if line.strip() and not line.strip().startswith("//")]
+
+
+def test_interface_text_lives_in_the_dictionary(client, scripts):
+    for name, script in scripts.items():
+        if name != "messages":
+            assert {line for line in code_lines(script) if CJK.search(line)} == CJK_IN_CODE.get(name, set()), name
+    css = re.sub(r"/\*.*?\*/", "", client.get("/ui/app.css").text, flags=re.S)
+    assert not CJK.search(css)
+    # 檢查本身有作用：程式裡的中文會被找出來，註解裡的不會。
+    assert [line for line in code_lines('// 註解\n/* 授權 */\nconst a = "中文";') if CJK.search(line)] == ['const a = "中文";']
 
 
 def test_builtin_domain_names_match_the_schema(scripts):

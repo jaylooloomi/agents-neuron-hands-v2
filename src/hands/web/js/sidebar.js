@@ -76,7 +76,7 @@ export function renderSidebar({ overview, state, onKind, onDomain }) {
 export function renderSessionsNav({ count, current, onClick }) {
   document
     .getElementById("nav-sessions")
-    .replaceChildren(navItem({ iconName: "clock", label: "已沉澱的對話", count, current, onClick }));
+    .replaceChildren(navItem({ iconName: "clock", label: t("nav.sessions"), count, current, onClick }));
 }
 
 const REVEAL_MARGIN = 12;

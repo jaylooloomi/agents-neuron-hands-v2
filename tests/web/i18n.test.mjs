@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { applyStatic, baseText, language, LANGUAGES, t } from "../../src/hands/web/js/i18n.js";
 import { MESSAGES } from "../../src/hands/web/js/messages.js";
 
@@ -152,4 +152,49 @@ test("兩個語言選單都列四種語言，用各自的名稱，並標上 lang
       ["ko", "ko", "한국어"],
     ]);
   }
+});
+
+// ------------------------------------------------------------------ 程式用到的鍵（0.3.4）
+
+const JS_DIR = new URL("../../src/hands/web/js/", import.meta.url);
+// 去掉註解：整行的 // 註解，以及從行首開始的 /* */ 區塊（授權聲明）。註解裡提到的鍵不算用到。
+const code = (text) =>
+  text
+    .replace(/^\s*\/\*[\s\S]*?\*\//gm, "")
+    .split("\n")
+    .filter((line) => !line.trim().startsWith("//"))
+    .join("\n");
+const SOURCES = Object.fromEntries(
+  readdirSync(JS_DIR)
+    .filter((name) => name.endsWith(".js") && name !== "messages.js")
+    .map((name) => [name, code(readFileSync(new URL(name, JS_DIR), "utf8"))]),
+);
+// 像鍵名的字串（a.b 形式）裡，這幾個不是字典的鍵：localStorage 與 sessionStorage 的鍵、選擇器、網域。
+const NOT_KEYS = new Set(["hands.lang", "hands.theme", "hands.reopen", "a.card", "github.com"]);
+// 組合出來的鍵：內建領域（labels.js 的 domainLabel）與錯誤代碼（text.js 的 apiErrorMessage）。
+const PREFIXES = ["domain.", "error.code."];
+const PAGE_KEYS = [
+  ...[...HTML.matchAll(/\sdata-i18n="([^"]+)"/g)].map((match) => match[1]),
+  ...[...HTML.matchAll(/\sdata-i18n-attr="([^"]+)"/g)].flatMap((match) => match[1].trim().split(/\s+/).map((pair) => pair.split(":")[1])),
+];
+
+test("程式裡像鍵名的字串都在字典裡", () => {
+  // 19 個模組，扣掉字典本身。
+  assert.equal(Object.keys(SOURCES).length, 18, Object.keys(SOURCES).join(","));
+  for (const [name, source] of Object.entries(SOURCES)) {
+    for (const [, key] of source.matchAll(/"([a-z]+(?:\.[a-zA-Z_]+)+)"/g)) {
+      if (!NOT_KEYS.has(key)) assert.ok(MESSAGES[key], `${name}：字典裡沒有 ${key}`);
+    }
+    for (const [, key] of source.matchAll(/\bt\(\s*"([^"]+)"/g)) assert.ok(MESSAGES[key], `${name}：t("${key}")`);
+  }
+});
+
+test("字典裡每個鍵都有地方用到", () => {
+  const used = new Set(PAGE_KEYS);
+  for (const source of Object.values(SOURCES)) {
+    for (const [, key] of source.matchAll(/"([a-z]+(?:\.[a-zA-Z_]+)+)"/g)) used.add(key);
+    for (const [, key] of source.matchAll(/\bt\(\s*"([^"]+)"/g)) used.add(key);
+  }
+  const unused = Object.keys(MESSAGES).filter((key) => !used.has(key) && !PREFIXES.some((prefix) => key.startsWith(prefix)));
+  assert.deepEqual(unused, []);
 });
