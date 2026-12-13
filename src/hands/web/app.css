@@ -1867,6 +1867,108 @@ button {
   }
 }
 
+/* ------------------------------------------------------------------ 已沉澱的對話（frontendspec 第 14 節） */
+
+.pill[data-tone="warn"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* 只有一個狀態下拉：寬度和成果的「類型」下拉一樣 */
+.session-filters .select-field {
+  flex: 0 1 calc(50% - 9px);
+}
+
+.session-meta {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.session-state {
+  display: flex;
+  margin-top: 10px;
+}
+
+.session-state .pill {
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 13.5px;
+}
+
+.session-state .pill .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.empty .empty-hint {
+  font-size: 14px;
+}
+
+.info-sub {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.info-path {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.session-memories {
+  margin-top: 6px;
+}
+
+.session-memory-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-memory {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-memory:hover {
+  border-color: var(--primary-hover);
+}
+
+.session-memory-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.session-memory-chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (max-width: 599px) {
+  .session-filters .select-field {
+    flex-basis: auto;
+  }
+}
+
 /* ------------------------------------------------------------------ 視窗（設定、說明） */
 
 .dialog {

@@ -19,7 +19,7 @@ export function renderDetailMessage(text, { error = false } = {}) {
   return el("p", { className: error ? "placeholder error" : "placeholder", text });
 }
 
-function pill(tone, iconName, text, { filled = false } = {}) {
+export function pill(tone, iconName, text, { filled = false } = {}) {
   return el("span", { className: "pill", dataset: { tone } }, iconName ? icon(iconName, { size: 16, filled }) : null, text);
 }
 
@@ -76,7 +76,7 @@ function renderHead(memory) {
   return el("div", { className: "detail-head" }, main, meta);
 }
 
-function infoRow(label, ...content) {
+export function infoRow(label, ...content) {
   return el(
     "div",
     { className: "info-row" },

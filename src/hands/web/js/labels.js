@@ -89,3 +89,19 @@ export function labelOf(map, value) {
   if (entry === undefined) return value || "";
   return typeof entry === "string" ? entry : entry.label;
 }
+
+// 已沉澱的對話（frontendspec 第 14 節）：狀態的文字、圖示與色調，以及沉澱的方式。
+export const SESSION_STATUS_ORDER = ["new_messages", "no_new", "file_missing", "unknown"];
+
+export const SESSION_STATUS = {
+  new_messages: { label: "有新訊息", icon: "refresh-cw", tone: "warn" },
+  no_new: { label: "沒有新訊息", icon: "circle-check", tone: "success", filled: true },
+  file_missing: { label: "紀錄檔已不在", icon: "cloud-off", tone: "muted" },
+  unknown: { label: "無法判斷", icon: "circle-question-mark", tone: "muted" },
+};
+
+export const SESSION_VIA = {
+  batch: "批次沉澱",
+  distill: "單次沉澱",
+  source: "依成果來源推定",
+};

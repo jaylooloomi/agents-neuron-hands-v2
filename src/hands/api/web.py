@@ -43,6 +43,8 @@ JS_MODULES = (
     "markdown",
     "highlight",
     "panels",
+    "pager",
+    "sessions",
 )
 
 # 路徑 → (套件內的檔名, media type)。清單寫死，沒有路徑參數；清單外的路徑一律 404。

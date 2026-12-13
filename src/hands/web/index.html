@@ -62,6 +62,9 @@
             <span class="tip" role="tooltip" id="disabled-tip">勾選後，也列出已停用（被取代或過時）的成果</span>
           </span>
         </div>
+        <hr class="nav-divider">
+        <h2 class="nav-heading" id="nav-sessions-heading">沉澱紀錄</h2>
+        <ul class="nav-list" id="nav-sessions" aria-labelledby="nav-sessions-heading"></ul>
       </nav>
       <div class="sidebar-foot">
         <div class="foot-field">
@@ -88,7 +91,8 @@
     </aside>
     <div class="scrim" id="scrim" hidden></div>
     <section class="list-pane" id="list-pane" aria-label="成果清單">
-      <h2 class="pane-title">搜尋與篩選</h2>
+      <h2 class="pane-title" id="pane-title">搜尋與篩選</h2>
+      <div class="memory-view" id="memory-view">
       <div class="list-search" role="search">
         <span data-icon="search" data-size="20"></span>
         <input id="q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果（清單）" autocomplete="off" spellcheck="false">
@@ -108,6 +112,20 @@
       <p class="pane-error" id="list-error" role="alert" hidden></p>
       <ol class="cards" id="list"></ol>
       <div class="list-end" id="list-end"><button class="more" id="more" type="button" hidden>載入更多</button></div>
+      </div>
+      <div class="session-view" id="session-view" hidden>
+        <div class="filters session-filters">
+          <label class="select-field"><span class="select-label">狀態：</span>
+            <span class="select-box"><select id="session-status"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+          </label>
+        </div>
+        <div class="result-row">
+          <p class="result-count" id="session-count" aria-live="polite"></p>
+        </div>
+        <p class="pane-error" id="session-error" role="alert" hidden></p>
+        <ol class="cards" id="session-list"></ol>
+        <div class="list-end" id="session-end"><button class="more" id="session-more" type="button" hidden>載入更多</button></div>
+      </div>
     </section>
     <section class="detail-pane" id="detail-pane" aria-label="成果內容">
       <button type="button" class="back" id="back"><span data-icon="arrow-left" data-size="18"></span>返回清單</button>
@@ -150,6 +168,10 @@
     <div class="dialog-section">
       <h3 class="dialog-subtitle">這個畫面只能看</h3>
       <p class="dialog-text">可以搜尋、篩選、看全文，也可以複製建議 prompt。要修正、停用、還原或標記驗證，請在 Claude Code 裡說（hands-adjust）。在這裡看全文不計使用次數。</p>
+    </div>
+    <div class="dialog-section">
+      <h3 class="dialog-subtitle">已沉澱的對話</h3>
+      <p class="dialog-text">列出 hands 沉澱過的對話：最近一次沉澱的時間與方式、之後有沒有新訊息，以及產生的成果。有新訊息時，可以複製 prompt，請 hands 只沉澱新的部分。這份紀錄只存在這台電腦。</p>
     </div>
     <div class="dialog-section">
       <h3 class="dialog-subtitle">快捷鍵</h3>

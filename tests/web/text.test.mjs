@@ -2,10 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   describeAccount,
+  describeResult,
+  describeSessionStatus,
   describeStorage,
   describeSync,
+  describeVia,
   formatBytes,
   formatTime,
+  parseRoute,
+  sessionHash,
+  sessionKey,
+  sessionLabel,
+  sessionNote,
+  sessionPrompt,
   shortcutLabel,
   splitSentences,
   themeToggleView,
@@ -147,4 +156,110 @@ test("帳號：頭像是遠端帳號的第一個字；本機遠端或沒有資�
 test("深淺色按鈕顯示切換後的模式", () => {
   assert.deepEqual(themeToggleView("dark"), { icon: "sun", label: "淺色", action: "切換成淺色", next: "light" });
   assert.deepEqual(themeToggleView("light"), { icon: "moon", label: "深色", action: "切換成深色", next: "dark" });
+});
+
+// ------------------------------------------------------------------ 已沉澱的對話（frontendspec 第 14 節）
+
+test("網址：#sessions 是對話清單，#sessions/<工具>/<ID> 是選了對話，其他是成果", () => {
+  assert.deepEqual(parseRoute(""), { mode: "memories", id: "" });
+  assert.deepEqual(parseRoute("#"), { mode: "memories", id: "" });
+  assert.deepEqual(parseRoute("#M01ABC"), { mode: "memories", id: "M01ABC" });
+  assert.deepEqual(parseRoute("#sessions"), { mode: "sessions", session: null });
+  assert.deepEqual(parseRoute("#sessions/"), { mode: "sessions", session: null });
+  assert.deepEqual(parseRoute("#sessions/claude-code"), { mode: "sessions", session: null });
+  assert.deepEqual(parseRoute("#sessions/claude-code/a/b"), { mode: "sessions", session: null });
+  assert.deepEqual(parseRoute("#sessions/claude-code/0f3c-77"), {
+    mode: "sessions",
+    session: { agent_tool: "claude-code", session_id: "0f3c-77" },
+  });
+  assert.deepEqual(parseRoute("#sessions/claude-code/legacy%20session%2001").session, {
+    agent_tool: "claude-code",
+    session_id: "legacy session 01",
+  });
+});
+
+test("網址：壞掉的編碼回到成果、不選任何一筆", () => {
+  assert.deepEqual(parseRoute("#sessions/claude-code/%E0%A4%A"), { mode: "memories", id: "" });
+  assert.deepEqual(parseRoute("#%E0%A4%A"), { mode: "memories", id: "" });
+});
+
+test("對話的網址與 parseRoute 可以互換", () => {
+  for (const session of [
+    { agent_tool: "claude-code", session_id: "0f3c-77" },
+    { agent_tool: "claude-code", session_id: "legacy session 01" },
+    { agent_tool: "codex", session_id: "a/b#c?d" },
+  ]) {
+    assert.deepEqual(parseRoute(sessionHash(session)), { mode: "sessions", session });
+  }
+  assert.equal(sessionHash(null), "#sessions");
+  assert.equal(sessionHash({ agent_tool: "claude-code" }), "#sessions");
+  assert.equal(sessionKey({ agent_tool: "claude-code", session_id: "x" }), "claude-code/x");
+  assert.equal(sessionKey(null), "");
+});
+
+test("對話的標題：沒有標題時用 session ID 的前 8 碼", () => {
+  assert.equal(sessionLabel({ title: "  修正登入流程  ", session_id: "0123456789" }), "修正登入流程");
+  assert.equal(sessionLabel({ title: null, session_id: "0123456789abcdef" }), "session 01234567");
+  assert.equal(sessionLabel({ title: "", session_id: "abc" }), "session abc");
+  assert.equal(sessionLabel({}), "（沒有標題）");
+});
+
+test("對話的狀態：文字、色調與圖示", () => {
+  assert.deepEqual(describeSessionStatus({ status: "new_messages", new_messages: 3 }), {
+    key: "new_messages",
+    label: "有 3 則新訊息",
+    icon: "refresh-cw",
+    tone: "warn",
+    filled: false,
+  });
+  assert.deepEqual(describeSessionStatus({ status: "no_new", new_messages: 0 }), {
+    key: "no_new",
+    label: "沒有新訊息",
+    icon: "circle-check",
+    tone: "success",
+    filled: true,
+  });
+  assert.equal(describeSessionStatus({ status: "file_missing" }).label, "紀錄檔已不在");
+  assert.equal(describeSessionStatus({ status: "file_missing" }).icon, "cloud-off");
+  assert.equal(describeSessionStatus({ status: "unknown" }).label, "無法判斷");
+  assert.equal(describeSessionStatus({ status: "unknown" }).icon, "circle-question-mark");
+  assert.equal(describeSessionStatus({ status: "something-else" }).key, "unknown");
+  assert.equal(describeSessionStatus(null).key, "unknown");
+  // 缺數字時不顯示「有 undefined 則」
+  assert.equal(describeSessionStatus({ status: "new_messages" }).label, "有新訊息");
+});
+
+test("沉澱的方式與這次的結果", () => {
+  const batch = { via: "batch", job: { id: "J1", title: "昨天的對話" } };
+  assert.equal(describeVia(batch), "批次沉澱（昨天的對話）");
+  assert.equal(describeVia(batch, { short: true }), "批次沉澱");
+  assert.equal(describeVia({ via: "batch", job: null }), "批次沉澱");
+  assert.equal(describeVia({ via: "distill" }), "單次沉澱");
+  assert.equal(describeVia({ via: "source" }), "依成果來源推定");
+  assert.equal(describeResult({ created: 2, updated: 1, skipped: 0, conflicts: null }), "新增 2、更新 1");
+  assert.equal(describeResult({ created: 0, updated: 0, skipped: 3, conflicts: 1 }), "新增 0、更新 0、略過 3、未解衝突 1");
+  assert.equal(describeResult({ created: null, updated: null, coverage: "全部" }), "");
+  assert.equal(describeResult(null), "");
+});
+
+test("狀態說明", () => {
+  const at = "2026-12-10T01:00:00Z";
+  assert.equal(
+    sessionNote({ status: "new_messages", new_messages: 2, last_message_at: at }),
+    `上次沉澱之後有 2 則新訊息（最後一則在 ${formatTime(at)}）。可以複製下面的 prompt，只沉澱新的部分。`,
+  );
+  assert.equal(sessionNote({ status: "new_messages" }), "上次沉澱之後有新訊息。可以複製下面的 prompt，只沉澱新的部分。");
+  assert.equal(sessionNote({ status: "no_new" }), "上次沉澱之後沒有新訊息，不需要重新沉澱。");
+  assert.match(sessionNote({ status: "file_missing" }), /^找不到這段對話的紀錄檔/);
+  assert.equal(sessionNote({ status: "unknown", agent_tool: "codex" }), "不是 Claude Code 的對話，無法判斷有沒有新訊息。");
+  assert.match(sessionNote({ status: "unknown", agent_tool: "claude-code" }), /^無法判斷有沒有新訊息/);
+});
+
+test("可以複製的 prompt：只在有新訊息時提供", () => {
+  const base = { agent_tool: "claude-code", session_id: "0f3c-77", status: "new_messages", new_messages: 2 };
+  assert.equal(sessionPrompt({ ...base, title: "修正登入流程" }), "用 hands 批次沉澱這個 session 上次沉澱之後的新內容：0f3c-77（修正登入流程）");
+  assert.equal(sessionPrompt({ ...base, title: null }), "用 hands 批次沉澱這個 session 上次沉澱之後的新內容：0f3c-77");
+  assert.equal(sessionPrompt({ ...base, status: "no_new" }), null);
+  assert.equal(sessionPrompt({ ...base, status: "file_missing" }), null);
+  assert.equal(sessionPrompt(null), null);
 });

@@ -68,3 +68,13 @@ export async function getSync() {
   const body = await api("/v1/sync");
   return body.sync;
 }
+
+// 已沉澱的對話（frontendspec 第 14 節）：清單與一段對話的詳情，都只讀。status 是空字串時列全部。
+export function listSessions({ status, offset, limit = PAGE_SIZE } = {}) {
+  return api(`/v1/sessions?${query({ status, limit, offset })}`);
+}
+
+export async function getSession(agentTool, sessionId) {
+  const body = await api(`/v1/sessions/${encodeURIComponent(agentTool)}/${encodeURIComponent(sessionId)}`);
+  return body.session;
+}
