@@ -77,3 +77,22 @@ export function renderSessionsNav({ count, current, onClick }) {
     .getElementById("nav-sessions")
     .replaceChildren(navItem({ iconName: "clock", label: "已沉澱的對話", count, current, onClick }));
 }
+
+const REVEAL_MARGIN = 12;
+
+// 「已沉澱的對話」在側欄最下面，矮一點的視窗要捲才看得到。進到這一頁（包括重新整理、直接開網址）
+// 或打開收起的側欄時，只捲側欄自己的捲動區，讓這一項剛好露出來；不用 scrollIntoView，免得連頁面一起捲。
+export function revealSessionsNav() {
+  const item = document.querySelector("#nav-sessions .nav-item");
+  const sidebar = item && item.closest(".sidebar");
+  if (!sidebar) return;
+  for (let box = item.parentElement; box && sidebar.contains(box); box = box.parentElement) {
+    const overflow = window.getComputedStyle(box).overflowY;
+    if ((overflow !== "auto" && overflow !== "scroll") || box.scrollHeight <= box.clientHeight) continue;
+    const view = box.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    if (rect.bottom > view.bottom) box.scrollTop += rect.bottom - view.bottom + REVEAL_MARGIN;
+    else if (rect.top < view.top) box.scrollTop -= view.top - rect.top + REVEAL_MARGIN;
+    return;
+  }
+}

@@ -1874,9 +1874,15 @@ button {
   color: var(--warn);
 }
 
-/* 只有一個狀態下拉：寬度和成果的「類型」下拉一樣 */
-.session-filters .select-field {
-  flex: 0 1 calc(50% - 9px);
+/* 對話清單只有一個下拉選單：寬度跟著最長的選項，不截斷 */
+.session-filters .select-field,
+.session-filters .select-box {
+  flex: 0 1 auto;
+}
+
+.session-filters .select-box select {
+  width: auto;
+  max-width: 100%;
 }
 
 .session-meta {
@@ -1964,8 +1970,9 @@ button {
 }
 
 @media (max-width: 599px) {
-  .session-filters .select-field {
-    flex-basis: auto;
+  /* session ID 很長：窄畫面讓 ID 在自己的位置換行，複製鈕留在旁邊，不單獨掉到下一行 */
+  .session-ids code {
+    flex: 1 1 12ch;
   }
 }
 
@@ -2313,16 +2320,25 @@ button {
   }
 
   .drawer-toggle {
-    margin-right: 10px;
+    margin-right: 8px;
     padding: 0 9px;
   }
 
+  /* 名稱和右上角的按鈕要在同一行：名稱只用剩下的寬度，字也跟著畫面寬度縮一點；頂部高度固定，
+     按鈕被擠到下一行就會被切掉（0.3.3 改名「Neuron Hands」後，390 寬以下就會這樣）。再窄才省略成「…」。 */
   .brand {
+    flex: 1 1 0;
+    min-width: 0;
     gap: 6px;
+    margin-right: 6px;
   }
 
   .brand-name {
-    font-size: 21px;
+    overflow: hidden;
+    font-size: clamp(17px, 5vw, 21px);
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .filters {

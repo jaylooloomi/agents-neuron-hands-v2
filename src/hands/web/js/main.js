@@ -18,7 +18,7 @@ import {
   renderSessionEmpty,
   renderSessionFilter,
 } from "./sessions.js";
-import { domainOptions, renderSessionsNav, renderSidebar } from "./sidebar.js";
+import { domainOptions, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
 import { parseRoute, sessionHash, sessionKey, sessionLabel } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
@@ -119,6 +119,7 @@ function clearFilters() {
 }
 
 async function loadOverview() {
+  const first = !state.overview;
   try {
     state.overview = await getOverview(state.includeDisabled);
     showBanner("");
@@ -126,6 +127,8 @@ async function loadOverview() {
     showBanner(error.message);
   }
   drawFilters();
+  // 領域要等概覽回來才列出來，「已沉澱的對話」可能被擠到側欄下面，再露出一次。
+  if (first && state.overview && state.mode === "sessions") revealSessionsNav();
 }
 
 // ------------------------------------------------------------------ 模式
@@ -142,6 +145,7 @@ function setMode(mode) {
   $("list-pane").setAttribute("aria-label", sessions ? SESSIONS : "成果清單");
   $("detail-pane").setAttribute("aria-label", sessions ? "對話詳情" : "成果內容");
   drawFilters();
+  if (sessions) revealSessionsNav();
 }
 
 // 網址：#sessions 是對話清單，#sessions/<agent_tool>/<session_id> 是選了對話，其他是成果的 ID。
@@ -314,10 +318,11 @@ function showList({ list, match, placeholder, title, narrow }) {
   if (card) card.focus({ preventScroll: true });
 }
 
-// 進詳情：窄版先記住清單捲到哪裡，再捲到頂端。
+// 進詳情：窄版先記住清單捲到哪裡，再捲到頂端。分頁標題先換回這一頁的名稱，讀不到時才不會留著上一筆的標題。
 function enterDetail(narrow) {
   if (narrow && $("app").dataset.view === "list") state.scroll[state.mode] = window.scrollY;
   setView("detail");
+  document.title = state.mode === "sessions" ? `${SESSIONS}｜${TITLE}` : TITLE;
   if (narrow) window.scrollTo(0, 0);
   $("detail").replaceChildren(renderDetailMessage("讀取中…"));
 }
@@ -424,7 +429,11 @@ function setDrawer(open) {
   $("scrim").hidden = !open;
   $("list-pane").inert = open;
   $("detail-pane").inert = open;
-  if (open) $("nav-home").focus();
+  if (open && state.mode === "sessions") {
+    // 看已沉澱的對話時，焦點放在目前這一項；側欄正在滑出，不讓瀏覽器自己捲，只捲側欄。
+    document.querySelector("#nav-sessions .nav-item").focus({ preventScroll: true });
+    revealSessionsNav();
+  } else if (open) $("nav-home").focus();
   else if (DRAWER.matches) $("drawer-toggle").focus();
 }
 

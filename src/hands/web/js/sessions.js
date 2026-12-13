@@ -137,7 +137,7 @@ export function renderSessionDetail(session) {
       el("p", { className: "badges" }, el("span", { className: "badge badge-domain", text: labelOf(AGENT_TOOLS, session.agent_tool) })),
       el("h2", { className: "detail-title", id: "detail-title", text: sessionLabel(session) }),
       el("p", { className: "pills" }, statusPill(session)),
-      el("p", { className: "ids" }, "session ID", idCode, idCopy, idHint),
+      el("p", { className: "ids session-ids" }, "session ID", idCode, idCopy, idHint),
     ),
   );
   const result = session.result || {};
