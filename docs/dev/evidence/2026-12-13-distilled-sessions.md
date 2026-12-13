@@ -142,7 +142,7 @@
   - 新增 `test_batch_reads_source_only_sessions_from_the_start`：只在成果來源裡的對話，批次項目不附 `previous`。
   - Node 的文字測試加上推定對話的狀態說明與 prompt（測試數不變，仍是 52 個）。
   - `test_install.py` 加上兩個 skill 的新規則。
-  - 修正後重跑相關的 4 個測試檔（`test_session_progress`、`test_web_ui`、`test_web_js`、`test_install`）：78 項全部通過；Node 測試 52 個全部通過。這次只改了 skills 與網頁的文字和測試，沒有改 Python 程式，全套沒有重跑。
+  - 修正後重跑相關的 4 個測試檔（`test_session_progress`、`test_web_ui`、`test_web_js`、`test_install`）：78 項全部通過；Node 測試 52 個全部通過。這次只改了 skills 與網頁的文字和測試，沒有改 Python 程式。合併後重跑全套：299 項全部通過（見 [update-0.3.3](2026-12-13-update-0.3.3.md)）。
 - GitHub 上的兩則審查意見沒有回覆。
 
 ## 截圖
