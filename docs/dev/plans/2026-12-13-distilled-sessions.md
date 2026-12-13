@@ -253,7 +253,7 @@
   - 頁面允許的 API 多 `sessions`；
   - `sessions.js` 也不用禁止的寫法；
   - 頁面有 `nav-sessions` 與 `session-status`。
-- [ ] 跑 `node --test tests/web` 與 `tests/test_web_ui.py`，確認失敗。
+- [ ] 跑 `node --test tests/web/*.test.mjs` 與 `tests/test_web_ui.py`，確認失敗。
 - [ ] 實作：
   - `labels.js`：`SESSION_STATUS`（文字、色調、圖示：`refresh-cw`、`circle-check`、`cloud-off`、`circle-question-mark`）、`SESSION_VIA`。
   - `text.js`：上面 5 個純函式。
@@ -276,7 +276,7 @@
     - `#app[data-mode="sessions"]` 時，隱藏成果的搜尋、篩選與類型數字，顯示狀態下拉；
     - 對話卡片、狀態標籤（沿用 `pill` 的色調）、詳情的資訊列與成果清單；深淺色都要。
   - `api/web.py`：`JS_MODULES` 加 `"sessions"`。
-- [ ] 跑 `node --test tests/web`、`tests/test_web_ui.py` 與 `tests/test_web_js.py`，全部通過後提交：「網頁：已沉澱的對話（0.3.3）」。
+- [ ] 跑 `node --test tests/web/*.test.mjs`、`tests/test_web_ui.py` 與 `tests/test_web_js.py`，全部通過後提交：「網頁：已沉澱的對話（0.3.3）」。
 
 ## 任務 8：瀏覽器實測與截圖
 
