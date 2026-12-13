@@ -229,8 +229,8 @@ export const MESSAGES = {
   },
   "session.status.new_messages": { "zh-Hant": "有新訊息", en: "New messages", ja: "新しいメッセージあり", ko: "새 메시지 있음" },
   "session.status.no_new": { "zh-Hant": "沒有新訊息", en: "No new messages", ja: "新しいメッセージなし", ko: "새 메시지 없음" },
-  "session.status.file_missing": { "zh-Hant": "紀錄檔已不在", en: "Transcript gone", ja: "記録ファイルなし", ko: "기록 파일 없음" },
-  "session.status.unknown": { "zh-Hant": "無法判斷", en: "Unknown", ja: "判断できません", ko: "판단 불가" },
+  "session.status.file_missing": { "zh-Hant": "紀錄檔已不在", en: "Transcript missing", ja: "記録ファイルなし", ko: "기록 파일 없음" },
+  "session.status.unknown": { "zh-Hant": "無法判斷", en: "Unknown", ja: "判断不可", ko: "판단 불가" },
   "session.newCount": {
     "zh-Hant": "有 {count} 則新訊息",
     en: { one: "1 new message", other: "{count} new messages" },
@@ -267,7 +267,7 @@ export const MESSAGES = {
   "session.result": { "zh-Hant": "這次的結果", en: "Result", ja: "今回の結果", ko: "이번 결과" },
   "session.file": { "zh-Hant": "紀錄檔", en: "Transcript file", ja: "記録ファイル", ko: "기록 파일" },
   "session.fileModified": { "zh-Hant": "最後修改 {time}", en: "Modified {time}", ja: "最終更新 {time}", ko: "마지막 수정 {time}" },
-  "session.fileGone": { "zh-Hant": "已不在", en: "Gone", ja: "ありません", ko: "없음" },
+  "session.fileGone": { "zh-Hant": "已不在", en: "Missing", ja: "ありません", ko: "없음" },
   "session.fileUnreadable": { "zh-Hant": "無法讀取", en: "Can't be read", ja: "読み込めません", ko: "읽을 수 없음" },
   "session.copyPrompt": { "zh-Hant": "複製 prompt", en: "Copy prompt", ja: "プロンプトをコピー", ko: "프롬프트 복사" },
   "session.noMemories": {
@@ -329,7 +329,7 @@ export const MESSAGES = {
   },
   "session.note.fileMissing": {
     "zh-Hant": "找不到這段對話的紀錄檔（Claude Code 可能已刪除），無法重新沉澱；已保存的成果不受影響。",
-    en: "The transcript file for this conversation is gone (Claude Code may have deleted it), so it can't be distilled again. Saved memories are not affected.",
+    en: "The transcript file for this conversation is missing (Claude Code may have deleted it), so it can't be distilled again. Saved memories are not affected.",
     ja: "この会話の記録ファイルが見つかりません（Claude Code が削除した可能性があります）。もう一度ナレッジ化することはできませんが、保存済みのナレッジには影響しません。",
     ko: "이 대화의 기록 파일을 찾을 수 없습니다(Claude Code가 삭제했을 수 있습니다). 다시 지식화할 수는 없지만 저장된 지식에는 영향이 없습니다.",
   },
@@ -386,13 +386,13 @@ export const MESSAGES = {
   "sync.error.offline": { "zh-Hant": "離線", en: "Offline", ja: "オフライン", ko: "오프라인" },
   "sync.error.auth": { "zh-Hant": "認證失敗", en: "Authentication failed", ja: "認証失敗", ko: "인증 실패" },
   "sync.error.remoteMissing": { "zh-Hant": "找不到遠端", en: "Remote not found", ja: "リモートが見つかりません", ko: "원격 저장소를 찾을 수 없음" },
-  "sync.error.remoteDiverged": { "zh-Hant": "遠端分歧", en: "Remote has diverged", ja: "リモートと分岐", ko: "원격 저장소와 분기됨" },
+  "sync.error.remoteDiverged": { "zh-Hant": "遠端分歧", en: "Remote has diverged", ja: "リモートと分岐しています", ko: "원격 저장소와 분기됨" },
   "sync.error.pushFailed": { "zh-Hant": "推送失敗", en: "Push failed", ja: "プッシュ失敗", ko: "푸시 실패" },
   "sync.error.syncFailed": {
     "zh-Hant": "快照或提交失敗",
     en: "Snapshot or commit failed",
-    ja: "スナップショットまたはコミットの失敗",
-    ko: "스냅숏 또는 커밋 실패",
+    ja: "スナップショットまたはコミットに失敗",
+    ko: "스냅샷 또는 커밋 실패",
   },
 
   // ---------------------------------------------------------------- 帳號（右上角）
@@ -409,7 +409,7 @@ export const MESSAGES = {
     "zh-Hant": "資料專案沒有設定 origin，快照只提交到這台電腦",
     en: "The data project has no origin; snapshots are only committed on this computer",
     ja: "データプロジェクトに origin がないため、スナップショットはこのコンピューターにだけコミットされます",
-    ko: "데이터 프로젝트에 origin이 없어 스냅숏은 이 컴퓨터에만 커밋됩니다",
+    ko: "데이터 프로젝트에 origin이 없어 스냅샷은 이 컴퓨터에만 커밋됩니다",
   },
   "account.none": { "zh-Hant": "沒有資料專案", en: "No data project", ja: "データプロジェクトなし", ko: "데이터 프로젝트 없음" },
   "account.noneNote": {
@@ -462,7 +462,7 @@ export const MESSAGES = {
   "about.dataRepo": { "zh-Hant": "資料專案", en: "Data project", ja: "データプロジェクト", ko: "데이터 프로젝트" },
   "about.remote": { "zh-Hant": "遠端", en: "Remote", ja: "リモート", ko: "원격 저장소" },
   "about.branch": { "zh-Hant": "分支", en: "Branch", ja: "ブランチ", ko: "브랜치" },
-  "about.committer": { "zh-Hant": "快照提交者", en: "Snapshot committer", ja: "スナップショットのコミット者", ko: "스냅숏 커밋 작성자" },
+  "about.committer": { "zh-Hant": "快照提交者", en: "Snapshot committer", ja: "スナップショットのコミット者", ko: "스냅샷 커밋 작성자" },
   "about.notSet": { "zh-Hant": "沒有設定", en: "Not set", ja: "未設定", ko: "설정 안 됨" },
   "about.noDataRepo": {
     "zh-Hant": "沒有設定資料專案",
@@ -491,7 +491,7 @@ export const MESSAGES = {
   "help.readOnlyText": {
     "zh-Hant": "可以搜尋、篩選、看全文，也可以複製建議 prompt。要修正、停用、還原或標記驗證，請在 Claude Code 裡說（hands-adjust）。在這裡看全文不計使用次數。",
     en: "You can search, filter, read full text and copy suggested prompts. To correct, disable, restore or mark a memory as verified, ask in Claude Code (hands-adjust). Reading full text here does not count as a use.",
-    ja: "検索、絞り込み、本文の閲覧、おすすめプロンプトのコピーができます。修正、無効化、復元、検証済みの設定は、Claude Code で依頼してください（hands-adjust）。ここで本文を見ても使用回数には数えません。",
+    ja: "検索、絞り込み、本文の閲覧、おすすめプロンプトのコピーができます。修正、無効化、復元、検証状態の変更は、Claude Code で依頼してください（hands-adjust）。ここで本文を見ても使用回数には数えません。",
     ko: "검색, 필터, 본문 보기, 추천 프롬프트 복사를 할 수 있습니다. 수정, 비활성화, 복원, 검증 표시는 Claude Code에서 요청하세요(hands-adjust). 여기서 본문을 보는 것은 사용 횟수에 포함되지 않습니다.",
   },
   "help.sessionsText": {
@@ -578,7 +578,7 @@ export const MESSAGES = {
     "zh-Hant": "hands 服務忙碌中，請稍後再試。",
     en: "The hands service is busy. Try again in a moment.",
     ja: "hands サービスが混み合っています。少し待ってからもう一度お試しください。",
-    ko: "hands 서비스가 바쁩니다. 잠시 후 다시 시도하세요.",
+    ko: "hands 서비스가 다른 작업을 처리하는 중입니다. 잠시 후 다시 시도하세요.",
   },
   "error.code.incompatible_database": {
     "zh-Hant": "資料庫的版本和這版 hands 不相容，請更新 hands。",
