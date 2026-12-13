@@ -58,18 +58,42 @@
   --radius: 8px;
   --radius-lg: 10px;
   --header-h: 72px;
-  --font: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
-  --mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace;
+  /* --font-data：成果與對話的內容用的字型，不跟著介面語言換（0.3.4）；--font 是介面的字型。 */
+  --font-data: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  --font: var(--font-data);
+  /* 等寬字型沒有中日韓文字。要接其他字型時用 --mono-latin：泛用的 monospace 在日文、韓文的頁面會對到有漢字的
+     日文、韓文字型（例如 MS Gothic），後面接的字型就用不到了。 */
+  --mono-latin: "Cascadia Mono", Consolas, "SF Mono", ui-monospace;
+  --mono: var(--mono-latin), monospace;
 }
 
-/* 介面語言（0.3.4，frontendspec 第 15 節）：lang.js 設 <html lang>。日文、韓文的介面改用各自的字型；
-   資料照原文顯示，缺字時由後面的繁體中文字型補上。英文沿用上面的字型。 */
+/* 介面語言（0.3.4，frontendspec 第 15 節）：lang.js 設 <html lang>。日文、韓文的介面改用各自的字型，
+   英文沿用上面的字型。資料不跟著換，見下面的 --font-data。 */
 :root:lang(ja) {
   --font: "Segoe UI", "Yu Gothic UI", Meiryo, "Hiragino Sans", "Noto Sans JP", "Microsoft JhengHei UI", system-ui, sans-serif;
 }
 
 :root:lang(ko) {
   --font: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Microsoft JhengHei UI", system-ui, sans-serif;
+}
+
+/* 資料照原文顯示（0.3.4）：成果與對話的內容不論介面語言都用 --font-data。日文、韓文的介面字型會把中文的
+   資料畫成日文、韓文的字形（標點的位置也不同），缺字時還會混進別的字型。只裝資料的元素直接列在這裡；
+   和介面文字共用 class 的元素另外加上 data-text（detail.js、sessions.js）。 */
+.data-text,
+.card-title,
+.card-summary,
+.detail-title,
+.info-bullets,
+.keyword,
+.md,
+.source-title,
+.session-memory-title {
+  font-family: var(--font-data);
+}
+
+.prompt-text.data-text {
+  font-family: var(--mono-latin), var(--font-data);
 }
 
 :root[data-theme="dark"] {
@@ -564,6 +588,22 @@ button {
   display: block;
 }
 
+/* 同步狀態只剩圖示時（窄畫面，或頂部放不下：header.js 的 fitTopbar 加上 data-compact），
+   狀態文字改放在提示框的第一行；沒有詳情的狀態，提示框也只在這時候出現（0.3.4）。 */
+.topbar[data-compact] .sync-label,
+.tip-label {
+  display: none;
+}
+
+.topbar[data-compact] .tip-label {
+  display: block;
+  font-weight: 700;
+}
+
+.topbar:not([data-compact]) .sync[data-detail="no"] .tip {
+  display: none;
+}
+
 .banner {
   flex: none;
   margin: 0;
@@ -793,6 +833,15 @@ button {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* 英文、日文、韓文的按鈕文字比較長，一行放不下三個：深淺色自己一行，設定與說明各占一半（0.3.4）。 */
+:root:not(:lang(zh)) .foot-buttons {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root:not(:lang(zh)) .theme-toggle {
+  grid-column: 1 / -1;
 }
 
 /* 深淺色按鈕用主色，和參考圖一樣 */
@@ -1405,9 +1454,10 @@ button {
   background: var(--surface);
 }
 
+/* 等寬字型沒有中日韓文字：後面接上介面的字型（對話的 prompt 是介面文字）；成果的 prompt 是資料，見 .data-text。 */
 .prompt-text {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font);
   font-size: 13.5px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -1567,7 +1617,7 @@ button {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-muted);
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 0.88em;
 }
 
@@ -1718,7 +1768,7 @@ button {
   margin: 0;
   padding: 2px 16px 10px 28px;
   overflow-x: auto;
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 14.5px;
   line-height: 1.45;
   white-space: pre;
@@ -1946,7 +1996,7 @@ button {
 }
 
 .info-path {
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 12.5px;
 }
 

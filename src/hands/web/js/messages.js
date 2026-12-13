@@ -13,9 +13,9 @@ export const MESSAGES = {
   },
   "app.tagline": {
     "zh-Hant": "個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）",
-    en: "A personal library of reusable work experience, habits, standards and procedures (human + AI)",
-    ja: "再利用できる仕事の経験・習慣・基準・手順の個人ライブラリ（人と AI の協働）",
-    ko: "재사용할 수 있는 업무 경험·습관·표준·절차의 개인 라이브러리 (사람과 AI의 협업)",
+    en: "Reusable experience, habits, rules and procedures (human + AI)",
+    ja: "再利用できる経験・習慣・基準・手順の個人ライブラリ（人と AI の協働）",
+    ko: "재사용 가능한 경험·습관·표준·절차의 개인 라이브러리 (사람과 AI의 협업)",
   },
   "app.loading": { "zh-Hant": "讀取中…", en: "Loading…", ja: "読み込み中…", ko: "불러오는 중…" },
 

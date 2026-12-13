@@ -94,7 +94,7 @@ function renderPrompt(memory) {
     if (!PROMPT_KINDS.includes(memory.kind)) return null;
     return infoRow(t("detail.prompt"), el("p", { className: "info-text muted", text: t("detail.noPrompt") }));
   }
-  const body = el("pre", { className: "prompt-text", text });
+  const body = el("pre", { className: "prompt-text data-text", text });
   const hint = el("span", { className: "copy-hint", role: "status" });
   const button = copyButton(t("detail.copyPrompt"));
   button.addEventListener("click", () => copyText(text, { button, selectNode: body, hint }));
@@ -115,7 +115,7 @@ function renderPrompt(memory) {
 }
 
 function renderInfo(memory) {
-  const rows = [infoRow(t("detail.summary"), el("p", { className: "info-text", text: memory.summary }))];
+  const rows = [infoRow(t("detail.summary"), el("p", { className: "info-text data-text", text: memory.summary }))];
   const sentences = splitSentences(memory.applies_when);
   if (sentences.length) {
     rows.push(infoRow(t("detail.appliesWhen"), el("ul", { className: "info-bullets" }, sentences.map((sentence) => el("li", { text: sentence })))));
@@ -203,7 +203,7 @@ function renderHistory(revisions) {
           el("span", { text: formatTime(item.created_at) }),
           el("span", { text: labelOf(STATUS, item.status) }),
         ),
-        el("p", { className: "rev-reason", text: item.change_reason || t("detail.noReason") }),
+        el("p", { className: item.change_reason ? "rev-reason data-text" : "rev-reason", text: item.change_reason || t("detail.noReason") }),
         changed.length ? el("p", { className: "rev-fields", text: t("detail.changed", { fields: changed.join(t("sep.list")) }) }) : null,
       );
     }),

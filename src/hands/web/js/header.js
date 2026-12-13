@@ -26,6 +26,30 @@ export function initHeader({ onShortcut, onSettings }) {
     if (!$("account-menu").hidden && !$("account").contains(event.target)) closeAccountMenu();
   });
   renderAccount(undefined);
+  // 視窗寬度改變時重新檢查頂部放不放得下（第一次 observe 也會呼叫一次）。
+  new ResizeObserver(fitTopbar).observe(document.querySelector(".topbar"));
+}
+
+// 頂部放不下時（語言的文字比較長，或同步狀態的文字比較長），同步狀態只留圖示，和窄畫面一樣；
+// 狀態文字改放在提示框的第一行（0.3.4）。先拿掉 data-compact 量一次，放不下才加回去。
+export function fitTopbar() {
+  const bar = document.querySelector(".topbar");
+  delete bar.dataset.compact;
+  const label = bar.querySelector(".sync-label");
+  if (!label) return;
+  if (getComputedStyle(label).display === "none" || overflows(bar)) bar.dataset.compact = "true";
+}
+
+function overflows(bar) {
+  const box = bar.getBoundingClientRect();
+  const style = getComputedStyle(bar);
+  const right = box.right - parseFloat(style.paddingRight);
+  const left = box.left + parseFloat(style.paddingLeft);
+  return [...bar.children].some((child) => {
+    const rect = child.getBoundingClientRect();
+    if (!rect.width) return false;
+    return rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5 || rect.left < left - 0.5 || rect.right > right + 0.5;
+  });
 }
 
 let shown = "";
@@ -36,13 +60,21 @@ export function renderSync(view) {
   shown = key;
   const box = $("sync");
   box.dataset.tone = view.tone;
+  box.dataset.detail = view.detail ? "yes" : "no";
   box.setAttribute("aria-label", view.detail ? t("sync.aria", { label: view.label, detail: view.detail }) : view.label);
+  // 提示框的狀態文字（tip-label）只在同步狀態只剩圖示時顯示；沒有詳情時，提示框也只在那時才出現（app.css）。
   fill(
     box,
     icon(view.icon, { size: 20, filled: view.filled, className: view.spin ? "spin" : "" }),
     el("span", { className: "sync-label", text: view.label }),
-    view.detail ? el("span", { className: "tip", role: "tooltip", text: view.detail }) : null,
+    el(
+      "span",
+      { className: "tip", role: "tooltip" },
+      el("span", { className: "tip-label", text: view.label }),
+      view.detail ? el("span", { text: view.detail }) : null,
+    ),
   );
+  fitTopbar();
 }
 
 // 載入時、頁面在前景時每 60 秒、切回這個分頁時各讀一次。

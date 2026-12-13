@@ -200,6 +200,36 @@ def test_header_reads_sync_status_without_writing(scripts):
     assert re.search(r'"/v1/get",\s*\{\s*method: "POST"', script)
 
 
+def test_topbar_keeps_only_the_sync_icon_when_crowded(client, scripts):
+    # 語言或同步狀態的文字比較長時，頂部放不下就只留同步的圖示，狀態文字移到提示框（0.3.4）；
+    # 寬度改變與同步狀態更新時都重新檢查。實際的寬度在瀏覽器量（證據 2026-12-13-ui-language）。
+    assert "new ResizeObserver(fitTopbar)" in scripts["header"] and "fitTopbar();" in scripts["header"]
+    css = client.get("/ui/app.css").text
+    for rule in (
+        ".topbar[data-compact] .sync-label",
+        ".topbar[data-compact] .tip-label",
+        '.topbar:not([data-compact]) .sync[data-detail="no"] .tip',
+        ":root:not(:lang(zh)) .foot-buttons",
+    ):
+        assert rule in css, rule
+
+
+def test_stored_text_keeps_its_font_in_every_language(client, scripts):
+    # 資料照原文顯示（0.3.4）：日文、韓文的介面字型只給介面用，成果與對話的內容一律用 --font-data，
+    # 中文的資料不會被畫成日文、韓文的字形。
+    css = client.get("/ui/app.css").text
+    assert css.count("--font-data:") == 1
+    block = css[css.index(".data-text,\n") :]
+    block = block[: block.index("}")]
+    for selector in (".card-title", ".card-summary", ".detail-title", ".info-bullets", ".keyword", ".md", ".source-title", ".session-memory-title"):
+        assert f"\n{selector}," in block or f"\n{selector} {{" in block, selector
+    assert "font-family: var(--font-data);" in block
+    # 等寬字型後面要接字型時用 --mono-latin：--mono 結尾的泛用 monospace 會先對到有漢字的字型。
+    assert "var(--mono), var(" not in css
+    assert '"info-text data-text"' in scripts["detail"] and '"prompt-text data-text"' in scripts["detail"]
+    assert '"info-text data-text"' in scripts["sessions"]
+
+
 def test_detail_shows_the_suggested_prompt_with_a_copy_button(client, scripts):
     script = "\n".join(scripts.values())
     for text in ("suggested_prompt", "建議 prompt", "navigator.clipboard.writeText", "已複製", "請按 Ctrl+C 複製", "還沒有建議 prompt"):

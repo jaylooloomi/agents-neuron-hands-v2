@@ -146,12 +146,12 @@ export function renderSessionDetail(session) {
   const rows = [
     infoRow(
       t("session.project"),
-      el("p", { className: "info-text", text: session.project || t("session.unknownProject") }),
+      el("p", { className: session.project ? "info-text data-text" : "info-text", text: session.project || t("session.unknownProject") }),
       session.project_dir ? el("p", { className: "info-sub info-path", text: session.project_dir }) : null,
     ),
     infoRow(t("session.lastDistilled"), el("p", { className: "info-text", text: join([formatTime(session.processed_at), describeVia(session)]) })),
   ];
-  if (result.coverage) rows.push(infoRow(t("session.coverage"), el("p", { className: "info-text", text: result.coverage })));
+  if (result.coverage) rows.push(infoRow(t("session.coverage"), el("p", { className: "info-text data-text", text: result.coverage })));
   if (outcome || result.note) {
     rows.push(
       infoRow(
