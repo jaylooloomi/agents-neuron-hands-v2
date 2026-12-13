@@ -6,6 +6,7 @@
 - render：把紀錄轉成可讀文字並分頁，供 subagent 萃取；標明壓縮摘要與略過的內容，不假稱讀到完整原文。
 
 只讀取，不修改宿主檔案。紀錄格式屬於宿主內部格式，無法辨識的項目會略過並計數。
+找紀錄檔、逐行讀取、使用者訊息與其他 session 訊息的判斷，與服務共用 core/transcripts.py（0.3.3）。
 
 助手進度說明（narration）：部分宿主版本把助手在工具呼叫之間對使用者說的話，改寫成摘要後存成思考區塊
 （有文字、簽章帶 narration 標記，或條目有 staysIfReplyIsCut）。真正的思考內容不輸出；進度說明以 #N.k
@@ -35,17 +36,18 @@ import base64
 import binascii
 import json
 import os
-import re
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any
 
 from .. import __version__
+from ..core.transcripts import AGENT_TOOL, encode_project, projects_root, user_text
+from ..core.transcripts import cross_session as _cross_session
+from ..core.transcripts import entries as _entries
+from ..core.transcripts import text_of as _text_of
 from ..errors import InvalidInput, NotFound
-from ..paths import claude_config_dir
 
-AGENT_TOOL = "claude-code"
 TOOL_RESULT_LIMIT = 400
 TOOL_INPUT_LIMIT = 300
 BRIEF_TEXT_LIMIT = 1500  # 精簡讀法中，助手文字每則最多幾字
@@ -54,55 +56,8 @@ CACHE_MAX_AGE = 3 * 24 * 3600  # 快取檔超過 3 天沒用到就刪除
 SNAPSHOT_MAX_AGE = 6 * 3600  # 從 offset > 0 繼續讀時，沿用多久以內的轉換（紀錄檔在那之後的新增不讀）
 
 
-def projects_root() -> Path:
-    return claude_config_dir() / "projects"
-
-
-def encode_project(path: str | os.PathLike) -> str:
-    return re.sub(r"[^A-Za-z0-9]", "-", str(Path(path).resolve()))
-
-
 def _iso(ts: float) -> str:
     return datetime.fromtimestamp(ts, tz=timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
-
-
-def _entries(path: Path) -> Iterator[dict[str, Any]]:
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        for line in handle:
-            line = line.strip()
-            if not line:
-                continue
-            try:
-                entry = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(entry, dict):
-                yield entry
-
-
-def _text_of(content: Any) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        return "\n".join(block.get("text", "") for block in content if isinstance(block, dict) and block.get("type") == "text")
-    return ""
-
-
-_CROSS_SESSION = re.compile(r"<cross-session-message\b([^>]*)>(.*?)(?:</cross-session-message>|\Z)", re.S)
-_ATTRIBUTE = re.compile(r'([\w-]+)="([^"]*)"')
-
-
-def _cross_session(entry: dict[str, Any]) -> tuple[str, str] | None:
-    """其他 session 傳來的訊息（見模組說明）：回傳（來源 session, 內文）；不是這類訊息時回傳 None。"""
-    if entry.get("type") != "user" or not entry.get("isMeta"):
-        return None
-    found = _CROSS_SESSION.search(_text_of((entry.get("message") or {}).get("content")))
-    if not found:
-        return None
-    attributes = dict(_ATTRIBUTE.findall(found.group(1)))
-    name, session = attributes.get("from-name"), attributes.get("from")
-    source = f"{name}（{session}）" if name and session else name or session or "來源不明"
-    return source, found.group(2).strip()
 
 
 def _summary(path: Path) -> dict[str, Any]:
@@ -121,12 +76,10 @@ def _summary(path: Path) -> dict[str, Any]:
             cwd = cwd or entry.get("cwd")
             if _cross_session(entry) is not None:
                 cross_session += 1
-            elif kind == "user" and not entry.get("isMeta") and not entry.get("isCompactSummary"):
-                text = _text_of(entry.get("message", {}).get("content")).strip()
-                if text and not text.startswith("<"):
-                    turns += 1
-                    if first_prompt is None:
-                        first_prompt = text[:200]
+            elif (text := user_text(entry)) is not None:
+                turns += 1
+                if first_prompt is None:
+                    first_prompt = text[:200]
     stat = path.stat()
     return {
         "agent_tool": AGENT_TOOL,
