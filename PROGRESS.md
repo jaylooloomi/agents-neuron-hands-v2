@@ -23,8 +23,9 @@
   - PR #14（2026-12-13，`eb4c23a`）：文件，使用者確認 0.3.1 的複製按鈕可以複製。
   - PR #15（2026-12-13，`068f277`）：0.3.2，名稱改 First Hands，加上右上角、左下角與設定、說明視窗。
   - PR #16（2026-12-13，`a051c4f`）：文件，正式環境更新到 0.3.2 的結果與證據。
-- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 298 項（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62；名稱、右上角與左下角 24 項，Node 測試增加到 39 個，見 E63；已沉澱的對話 79 項，Node 測試增加到 52 個，見 E64）：297 項通過，`test_server_lifecycle` 在 CPU 被其他工作占滿時失敗，0.3.2 也一樣（見「目前失敗與風險」）。
-- 工具版本：main 與正式環境是 0.3.2（schema 3，API v1；PR #15，`068f277`，見「下一步」8）。`feature/hands-v2` 是 0.3.3，還沒有推送，等使用者驗收（見「下一步」9）。
+  - PR #17（2026-12-13，`d7434e9`）：0.3.3，已沉澱的對話；名稱改 Neuron Hands。
+- 測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 299 項（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62；名稱、右上角與左下角 24 項，Node 測試增加到 39 個，見 E63；已沉澱的對話 80 項，Node 測試增加到 52 個，見 E64）：全部通過（2026-12-13，合併 0.3.3 之後）。`test_server_lifecycle` 在 CPU 被其他工作占滿時會失敗，0.3.2 也一樣（見「目前失敗與風險」）。
+- 工具版本：main 與正式環境是 0.3.3（schema 3，API v1；PR #17，`d7434e9`，見「下一步」9）。
 - 最後更新：2026-12-13。
 
 ## 交付對照（S01–S09）
@@ -82,12 +83,12 @@
 | 既有成果補建議 prompt（2026-12-13） | 先看 3 筆樣本；同意寫法後，照這個寫法補完全部 | 依 hands-organize 的「補建議 prompt」，111 筆啟用中的流程與經驗都已補上，每筆多一個版本（[evidence](docs/dev/evidence/2026-12-13-backfill-prompts.md)） |
 | 網頁畫面改版（2026-12-13） | 照設計圖完整復刻三欄工作台；frontendspec 第 9 節的 8 個決定全部照建議；同意下載 34 個指定的 Lucide 圖示 | 0.3.1，E61、E62（[規格](docs/dev/specs/frontendspec.md)、[evidence](docs/dev/evidence/2026-12-13-three-column-ui.md)）。使用者看過並排截圖後同意通過，並同意推送、開 PR，再同意合併並更新正式環境（2026-12-13） |
 | 名稱、右上角與左下角（2026-12-13） | 名稱改成「First Hands」；右上角加上「GitHub 已同步」、設定與帳號，左下角加上介面語言、深淺色、設定、說明與本機儲存，照三張參考圖；frontendspec 第 13 節的 7 題全部照建議；同意下載 Lucide 4 個圖示與 Octicons 的 GitHub 標誌 | 0.3.2，E63（[規格](docs/dev/specs/frontendspec.md) 第 13 節、[evidence](docs/dev/evidence/2026-12-13-header-sidebar-panels.md)）。Q7「已沉澱的對話」延到下一版。使用者看過並排截圖後同意通過，並同意推送、開 PR，再同意合併並更新正式環境（2026-12-13） |
-| 已沉澱的對話（2026-12-13） | 列出 hands 處理過的對話（單次與批次沉澱），標出上次沉澱之後有沒有新訊息；有新訊息時只沉澱新的部分；hands-distill 也記處理紀錄；處理紀錄只留在這台電腦、不同步；設計的 7 題全部照建議 | 0.3.3，E64（[設計](docs/dev/specs/2026-12-13-distilled-sessions-design.md)、[evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)）。批次沉澱的略過規則一起改成看新訊息。已在 `feature/hands-v2` 實作，等使用者看截圖驗收 |
+| 已沉澱的對話（2026-12-13） | 列出 hands 處理過的對話（單次與批次沉澱），標出上次沉澱之後有沒有新訊息；有新訊息時只沉澱新的部分；hands-distill 也記處理紀錄；處理紀錄只留在這台電腦、不同步；設計的 7 題全部照建議 | 0.3.3，E64（[設計](docs/dev/specs/2026-12-13-distilled-sessions-design.md)、[evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)）。批次沉澱的略過規則一起改成看新訊息。使用者看過截圖後同意通過，並同意推送、開 PR，再同意合併並更新正式環境（2026-12-13） |
 | 名稱改成 Neuron Hands（2026-12-13） | 頂部名稱由「First Hands」改成「Neuron Hands」 | 和 0.3.3 一起交付，只改畫面；窄畫面的頂部一起調整（[frontendspec](docs/dev/specs/frontendspec.md) 14.5） |
 
 ## 目前失敗與風險
 
-- `test_server_lifecycle` 在 CPU 被其他工作占滿時會失敗（2026-12-13，0.3.2 與 0.3.3 都一樣，見 [evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)）：測試讀到 `service.json` 就馬上連線，服務這時可能還沒開始監聽。CLI 會等健康檢查成功，不受影響。要修的話，測試改成和 CLI 一樣，等健康檢查成功再繼續。其他測試都通過。
+- `test_server_lifecycle` 在 CPU 被其他工作占滿時會失敗（2026-12-13，0.3.2 與 0.3.3 都一樣，見 [evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)；CPU 沒有被占滿時會通過，見 [update-0.3.3](docs/dev/evidence/2026-12-13-update-0.3.3.md)）：測試讀到 `service.json` 就馬上連線，服務這時可能還沒開始監聽。CLI 會等健康檢查成功，不受影響。要修的話，測試改成和 CLI 一樣，等健康檢查成功再繼續。其他測試都通過。
 - S07 首次執行的用量：輸出約 43 萬 tokens、快取讀取約 5,000 萬 tokens（4 個 session、約 1.08 萬筆紀錄，全部用 Opus 5.5）。用量隨前一天的對話量增加，上限是每次 10 個 session（[evidence](docs/dev/evidence/2026-12-11-s07-schedule.md)）。
 - 推送到遠端的快照，常比批次的最後一筆進度早一步：批次進度屬於運作表（R5），要等下一次成果變更才會進入遠端快照。兩次執行都觀察到，下一次執行時都已補上。成果本身一致，只影響從遠端還原後接續該批次的情況。
 - 超大對話紀錄（R18）：0.2.4 的 render 每讀一頁都從頭解析整個紀錄檔，1.97 GB 的紀錄讀一頁要 11.8 秒，2026-12-12 的定時執行因此改用自己的讀法。0.2.5 已修正，做法是快取轉換結果並提供精簡讀法（[evidence](docs/dev/evidence/2026-12-12-render-large-session.md)）。
@@ -130,7 +131,9 @@
    - 正式環境的畫面顯示「GitHub 已同步」與帳號的第一個字；新的 API 不回傳網址與帳密。
    - 下一版（0.3.3）：見 9。
 9. 已沉澱的對話（0.3.3，E64）：使用者在 2026-12-13 要能看出哪些對話已經沉澱過，對話有新資訊時只沉澱新的部分；設計的 7 題全部照建議（[設計](docs/dev/specs/2026-12-13-distilled-sessions-design.md)）。實作途中，使用者要求名稱改成「Neuron Hands」。
-   - 已在 `feature/hands-v2` 實作，通過測試與隔離環境的瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)）；還沒有推送。
-   - 待做：使用者看截圖驗收。推送與開 PR、合併、更新正式環境，每一步都等使用者同意。
-   - 待做（未驗證）：更新正式環境後，在新的對話驗證 hands-distill 開始前查處理紀錄、結束時記處理紀錄，以及 hands-batch-distill 的新略過規則與 `--after`。
-10. 介面語言（預計 0.3.4）：使用者要求介面支援繁體中文、英文、日文、韓文；只翻介面，資料照 SQLite 存的內容顯示。已提出 7 題與建議，等使用者回覆；0.3.3 驗收之後再開始。
+   - 已以 PR #17 合併到 main（`d7434e9`），通過測試與隔離環境的瀏覽器實測（[evidence](docs/dev/evidence/2026-12-13-distilled-sessions.md)）。正式環境已在 2026-12-13 更新到 0.3.3（[evidence](docs/dev/evidence/2026-12-13-update-0.3.3.md)）。
+   - 使用者看過截圖後同意通過，並同意推送、開 PR，再同意合併並更新正式環境（2026-12-13）。
+   - 合併前，PR #17 的自動審查提出兩項，都已修正（`e84260f`）：依成果來源推定的對話改成整段重新沉澱，沒有照建議沿用推定的時間（原因見 E64）；有任何一筆保存失敗時，hands-distill 不記處理紀錄，hands-batch-distill 標 failed。修正沒有再經自動審查。
+   - 正式環境的 6 段對話都有處理紀錄，都沒有新訊息。
+   - 待做（未驗證）：在新的對話驗證 hands-distill 開始前查處理紀錄、結束時記處理紀錄，hands-batch-distill 的新略過規則與 `--after`，以及審查後的兩條規則。
+10. 介面語言（預計 0.3.4）：使用者要求介面支援繁體中文、英文、日文、韓文；只翻介面，資料照 SQLite 存的內容顯示。已提出 7 題與建議，等使用者回覆後開始。
