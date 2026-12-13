@@ -27,9 +27,10 @@ SECURITY_HEADERS = {
 }
 
 # 頁面用到的 JS 檔案（src/hands/web/js/）；新增檔案時要加在這裡，測試會檢查清單與檔案一致。
-# theme.js 是 <head> 裡的一般 script（在畫面畫出來之前套用深淺色），其他都是 ES 模組。
+# theme.js 與 lang.js 是 <head> 裡的一般 script（在畫面畫出來之前套用深淺色、決定介面語言），其他都是 ES 模組。
 JS_MODULES = (
     "theme",
+    "lang",
     "main",
     "api",
     "dom",

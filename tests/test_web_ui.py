@@ -81,11 +81,12 @@ def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, script
     html = client.get("/").text
     assert '<html lang="zh-Hant">' in html and "<title>hands 成果瀏覽</title>" in html
     assert '<span class="brand-name">Neuron Hands</span>' in html
-    # 深淺色的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3）。
-    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/app.css", "/ui/js/main.js"]
-    assert '<script src="/ui/js/theme.js"></script>' in html
+    # 深淺色與介面語言的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3、第 15 節）。
+    assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/js/lang.js", "/ui/app.css", "/ui/js/main.js"]
+    assert '<script src="/ui/js/theme.js"></script>' in html and '<script src="/ui/js/lang.js"></script>' in html
     assert '<script type="module" src="/ui/js/main.js">' in html
-    assert "export " not in scripts["theme"] and "import " not in scripts["theme"]
+    for plain in ("theme", "lang"):
+        assert "export " not in scripts[plain] and "import " not in scripts[plain], plain
     assert "style=" not in html
     for name, script in scripts.items():
         for imported in re.findall(r'from\s+"([^"]+)"', script):
