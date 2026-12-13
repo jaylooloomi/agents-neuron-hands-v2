@@ -128,7 +128,7 @@ def test_page_lists_distilled_sessions(client, scripts):
         assert marker in html, marker
     # 對話的清單與詳情只用 GET；有新訊息時提供可以複製的 prompt，畫面本身不觸發沉澱。
     assert "/v1/sessions" in scripts["api"] and "method:" not in scripts["sessions"]
-    for text in ("已沉澱的對話", "有新訊息", "紀錄檔已不在", "用 hands 批次沉澱這個 session 上次沉澱之後的新內容", "複製 session ID"):
+    for text in ("已沉澱的對話", "有新訊息", "紀錄檔已不在", "批次沉澱這個 session 上次沉澱之後的新內容", "重新批次沉澱這個 session 的整段對話", "複製 session ID"):
         assert text in "\n".join(scripts.values()), text
 
 

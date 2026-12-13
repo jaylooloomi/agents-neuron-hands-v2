@@ -213,12 +213,17 @@ export function describeResult(result) {
 }
 
 // 詳情的狀態說明。
+// 依成果來源推定的對話（via 是 source）沒有沉澱點：成果的新版本會沿用原有的來源，推定的時間可能晚於實際沉澱，
+// 不能當成起點，所以建議整段重新沉澱（PR #17 審查後）。
 export function sessionNote(session) {
   const status = describeSessionStatus(session).key;
   if (status === "new_messages") {
     const count = Number(session.new_messages);
     const what = Number.isFinite(count) && count > 0 ? ` ${count} 則新訊息` : "新訊息";
     const last = session.last_message_at ? `（最後一則在 ${formatTime(session.last_message_at)}）` : "";
+    if (session.via === "source") {
+      return `上次沉澱之後有${what}${last}。這段對話沒有處理紀錄，不確定上次讀到哪裡；可以複製下面的 prompt 重新沉澱整段對話，已保存的內容會在比對時略過。`;
+    }
     return `上次沉澱之後有${what}${last}。可以複製下面的 prompt，只沉澱新的部分。`;
   }
   if (status === "no_new") return "上次沉澱之後沒有新訊息，不需要重新沉澱。";
@@ -227,9 +232,11 @@ export function sessionNote(session) {
   return "無法判斷有沒有新訊息：session ID 不是一般的格式，或紀錄檔讀不了。";
 }
 
-// 有新訊息時給一段可以複製的 prompt：交給 hands 批次沉澱，只處理上次沉澱之後的新內容；其他狀態回傳 null。
+// 有新訊息時給一段可以複製的 prompt：交給 hands 批次沉澱，只處理上次沉澱之後的新內容；
+// 依成果來源推定的對話改成整段重新沉澱。其他狀態回傳 null。
 export function sessionPrompt(session) {
   if (!session || describeSessionStatus(session).key !== "new_messages" || !session.session_id) return null;
   const title = String(session.title ?? "").trim();
-  return `用 hands 批次沉澱這個 session 上次沉澱之後的新內容：${session.session_id}${title ? `（${title}）` : ""}`;
+  const what = session.via === "source" ? "重新批次沉澱這個 session 的整段對話" : "批次沉澱這個 session 上次沉澱之後的新內容";
+  return `用 hands ${what}：${session.session_id}${title ? `（${title}）` : ""}`;
 }

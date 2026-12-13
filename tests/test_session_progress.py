@@ -326,6 +326,16 @@ def test_batch_previous_after_a_single_distill(core, tmp_path):
     assert item["status"] == "pending" and item["previous"]["via"] == "distill"
 
 
+def test_batch_reads_source_only_sessions_from_the_start(core, tmp_path):
+    # 只在成果來源裡的對話沒有沉澱點：成果的新版本會沿用原有的來源，推定的時間可能晚於實際沉澱，
+    # 不能當成起點，所以批次項目不附 previous，從頭讀（PR #17 審查）。
+    _seed(core, tmp_path)
+    detail = core.sessions.get("claude-code", SID_SRC)["session"]
+    assert (detail["via"], detail["status"]) == ("source", "new_messages")
+    item = _job(core, [_item(SID_SRC)])["items"][0]
+    assert item["status"] == "pending" and "previous" not in item
+
+
 def test_batch_without_skip_still_reports_previous(core, tmp_path):
     path = write_transcript(tmp_path / PROJECT, SID_NEW, [user_entry("請整理部署流程")])
     first = _job(core, [_item(SID_NEW, path)])

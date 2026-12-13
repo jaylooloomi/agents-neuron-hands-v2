@@ -249,6 +249,12 @@ test("狀態說明", () => {
     `上次沉澱之後有 2 則新訊息（最後一則在 ${formatTime(at)}）。可以複製下面的 prompt，只沉澱新的部分。`,
   );
   assert.equal(sessionNote({ status: "new_messages" }), "上次沉澱之後有新訊息。可以複製下面的 prompt，只沉澱新的部分。");
+  // 依成果來源推定的對話沒有沉澱點：建議整段重新沉澱，不說只沉澱新的部分。
+  assert.equal(
+    sessionNote({ status: "new_messages", new_messages: 1, via: "source" }),
+    "上次沉澱之後有 1 則新訊息。這段對話沒有處理紀錄，不確定上次讀到哪裡；可以複製下面的 prompt 重新沉澱整段對話，已保存的內容會在比對時略過。",
+  );
+  assert.equal(sessionNote({ status: "no_new", via: "source" }), "上次沉澱之後沒有新訊息，不需要重新沉澱。");
   assert.equal(sessionNote({ status: "no_new" }), "上次沉澱之後沒有新訊息，不需要重新沉澱。");
   assert.match(sessionNote({ status: "file_missing" }), /^找不到這段對話的紀錄檔/);
   assert.equal(sessionNote({ status: "unknown", agent_tool: "codex" }), "不是 Claude Code 的對話，無法判斷有沒有新訊息。");
@@ -259,6 +265,9 @@ test("可以複製的 prompt：只在有新訊息時提供", () => {
   const base = { agent_tool: "claude-code", session_id: "0f3c-77", status: "new_messages", new_messages: 2 };
   assert.equal(sessionPrompt({ ...base, title: "修正登入流程" }), "用 hands 批次沉澱這個 session 上次沉澱之後的新內容：0f3c-77（修正登入流程）");
   assert.equal(sessionPrompt({ ...base, title: null }), "用 hands 批次沉澱這個 session 上次沉澱之後的新內容：0f3c-77");
+  assert.equal(sessionPrompt({ ...base, via: "batch", title: "修正登入流程" }), "用 hands 批次沉澱這個 session 上次沉澱之後的新內容：0f3c-77（修正登入流程）");
+  assert.equal(sessionPrompt({ ...base, via: "source", title: "修正登入流程" }), "用 hands 重新批次沉澱這個 session 的整段對話：0f3c-77（修正登入流程）");
+  assert.equal(sessionPrompt({ ...base, via: "source", status: "no_new" }), null);
   assert.equal(sessionPrompt({ ...base, status: "no_new" }), null);
   assert.equal(sessionPrompt({ ...base, status: "file_missing" }), null);
   assert.equal(sessionPrompt(null), null);

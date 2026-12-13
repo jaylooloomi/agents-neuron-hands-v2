@@ -54,7 +54,8 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 1. 執行 `sessions current` 取得 `agent_tool`、`session_id`、`title` 與 `fingerprint`；`identified_by` 若是「推定」，回報時註明。
 2. 查這段對話的沉澱紀錄：`call GET v1/sessions/claude-code/<session_id>`。查詢失敗時照「範圍」處理，回報時註明。
    - `distilled: false`：第一次沉澱，照「範圍」處理。
-   - 沉澱過：用 `sessions render <session_id> --after <since>`（`since` 照回應填）看上次沉澱之後的訊息。
+   - `via` 是 `source`：沒有處理紀錄，只是成果的來源引用過這段對話。`processed_at` 是推定的時間，可能晚於實際沉澱的時間，不能當成起點。照「範圍」從頭處理，已保存的內容在比對時會略過；告訴使用者這段對話以前沉澱過（推定時間 `processed_at`）。
+   - 其他沉澱過的：用 `sessions render <session_id> --after <since>`（`since` 照回應填）看上次沉澱之後的訊息。
      - 沒有新內容，或只有這次要求沉澱的訊息：告訴使用者上次沉澱的時間（`processed_at`），問要不要照做，等使用者回覆再繼續。
      - 有新內容：告訴使用者上次沉澱的時間與新訊息數（`new_messages`），這次只處理上次之後的部分，需要前文時再用 `--offset` 回頭看。使用者要求整段重新沉澱時，才從頭處理。
 3. 判斷要處理的對話範圍與缺漏。
@@ -119,7 +120,9 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 
 ### 7. 記處理紀錄
 
-保存告一段落後記一筆處理紀錄；網頁的「已沉澱的對話」和下次沉澱都靠它判斷有沒有新訊息。沒有值得保存的內容也要記；全部保存都失敗時不記。
+保存告一段落後記一筆處理紀錄；網頁的「已沉澱的對話」和下次沉澱都靠它判斷有沒有新訊息。沒有值得保存的內容也要記；未解衝突照樣記在 `conflicts`。
+
+有任何一筆保存失敗（重試後仍失敗）時不記：記了之後，下次只讀之後的訊息，失敗那筆的依據就不會再被讀到。回報失敗的項目，請使用者排除問題後再沉澱一次；已保存的內容在比對時會略過。
 
 用 Write 寫檔、`--file` 送出：`{{HANDS_CLI}} call POST v1/sessions/claude-code/<session_id>/progress --file "{{HANDS_TMP}}/<request_id>.json"`。
 

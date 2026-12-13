@@ -110,7 +110,7 @@
   - 不同：數沉澱點之後的新訊息。0 則才略過，`result.reason` 是 `no_new_messages`，附 `since`；有新訊息、找不到紀錄檔或無法判斷時排進待處理。
   - 新訊息在進入寫入交易前先數好；交易內確認處理紀錄沒有在這段時間被改過，才依這個結果略過。
   - `skip_processed: false` 時都排進待處理。
-- **`previous`（E64）：** `{processed_at, since, via}`，`via` 是 `batch` 或 `distill`。重新處理時用 `hands sessions render <session_id> --after <previous.since>`，只讀上次沉澱之後的訊息。
+- **`previous`（E64）：** `{processed_at, since, via}`，`via` 是 `batch` 或 `distill`；只在成果來源裡、沒有處理紀錄的對話不附。重新處理時用 `hands sessions render <session_id> --after <previous.since>`，只讀上次沉澱之後的訊息。
 - **不觸發同步：** 進度屬運作資料，不增加 `data_version`，也不觸發同步（E32）。
 
 ## 已沉澱的對話（0.3.3，E64）
@@ -124,6 +124,7 @@
 清單項目：`agent_tool`、`session_id`、`title`、`project`（專案資料夾的名稱）、`processed_at`、`via`（`batch`／`distill`／`source`）、`job`（批次的 `{id, title}`，其他是 `null`）、`result`（`created`、`updated` 換成數量，另有 `skipped`、`conflicts`、`coverage`、`note`）、`memories`（引用這段對話的成果數）、`status`、`new_messages`、`last_message_at`（最後一則新訊息的時間）、`since`。
 
 - **處理紀錄：** 每段對話只留最近一次。批次沉澱在項目標為 `done` 時寫入；單次沉澱用 `POST .../progress`。成果來源有這段對話、但沒有處理紀錄時也列出，`via` 是 `source`，時間用最後一次引用它的成果版本建立時間。
+- **依成果來源推定（`via: source`）：** 成果的新版本會沿用原有的來源，所以推定的時間可能晚於實際沉澱的時間。這個時間只用來估計新訊息，不當成起點：批次項目不附 `previous`，hands-distill 也從頭讀，網頁的 prompt 改成重新沉澱整段對話（PR #17 審查後）。
 - **沉澱點：** fingerprint 記下的位置（當時的檔案大小）與時間（修改時間，也就是 `since`，UTC 到毫秒）。沒有 fingerprint 或格式不對時，時間改用 `processed_at`。
 - **新訊息：** 沉澱點之後的使用者訊息，以及其他 session 傳來的訊息。使用者訊息和 `sessions list` 的使用者輪數用同一個定義；工具結果與宿主附加的訊息不算。紀錄檔沒有變小時，從沉澱點的位置往後讀；沒有位置或檔案變小時，從頭讀並比時間。
 - **狀態：**
