@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import urllib.request
+from html.parser import HTMLParser
 from importlib import resources
 
 import pytest
@@ -21,6 +22,43 @@ from hands.storage import schema
 # SVG 的命名空間是識別字，不是網址；檢查外部網址時先拿掉。
 SVG_NAMESPACE = "http://www.w3.org/2000/svg"
 UNSAFE = ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function", 'setAttribute("style"')
+
+# 介面文字（0.3.4，E65）：中、日、韓文字與全形標點只能出現在字典（messages.js）裡。
+CJK = re.compile(r"[\u1100-\u11ff\u3000-\u30ff\u3130-\u318f\u3400-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]")
+VOID_TAGS = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+
+class UntranslatedText(HTMLParser):
+    """找出頁面上沒有交給字典的中日韓文字：文字要在有 data-i18n 的元素裡，屬性要列在 data-i18n-attr。
+
+    有 lang 屬性的元素（語言選單裡各語言自己的名稱）照原樣顯示，不檢查；<html lang> 不算。
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.stack: list[dict] = []
+        self.found: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        fixed = any(item["fixed"] for item in self.stack) or ("lang" in attrs and tag != "html")
+        listed = {pair.split(":")[0] for pair in (attrs.get("data-i18n-attr") or "").split()}
+        for name, value in attrs.items():
+            if value and CJK.search(value) and not fixed and name not in listed:
+                self.found.append(f"<{tag} {name}={value!r}>")
+        if tag not in VOID_TAGS:
+            self.stack.append({"tag": tag, "i18n": "data-i18n" in attrs, "fixed": fixed})
+
+    def handle_endtag(self, tag):
+        while self.stack and self.stack.pop()["tag"] != tag:
+            pass
+
+    def handle_data(self, data):
+        if not CJK.search(data):
+            return
+        top = self.stack[-1] if self.stack else {"i18n": False, "fixed": False}
+        if not (top["i18n"] or top["fixed"]):
+            self.found.append(data.strip())
 
 
 @pytest.fixture
@@ -79,7 +117,8 @@ def test_asset_list_matches_the_packaged_files():
 
 def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, scripts):
     html = client.get("/").text
-    assert '<html lang="zh-Hant">' in html and "<title>hands 成果瀏覽</title>" in html
+    # 頁面的原文是繁體中文；lang.js 依選擇或瀏覽器改 <html lang>，main.js 依字典換文字（第 15 節）。
+    assert '<html lang="zh-Hant">' in html and '<title data-i18n="app.title">hands 成果瀏覽</title>' in html
     assert '<span class="brand-name">Neuron Hands</span>' in html
     # 深淺色與介面語言的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3、第 15 節）。
     assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/js/lang.js", "/ui/app.css", "/ui/js/main.js"]
@@ -95,6 +134,17 @@ def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, script
     for path in ASSETS:
         text = client.get(path).text.replace(SVG_NAMESPACE, "")
         assert "http://" not in text and "https://" not in text, path
+
+
+def test_page_text_goes_through_the_dictionary(client):
+    # 頁面保留繁體中文當原文；每段文字都要有 data-i18n（或列在 data-i18n-attr），main.js 才換得成其他語言。
+    parser = UntranslatedText()
+    parser.feed(client.get("/").text)
+    assert parser.found == []
+    # 檢查本身有作用：沒有標記的中文會被找出來。
+    probe = UntranslatedText()
+    probe.feed('<p>成果</p><p data-i18n="x">成果</p><b title="成果"></b><option lang="ja">日本語</option>')
+    assert probe.found == ["成果", "<b title='成果'>"]
 
 
 def test_scripts_read_with_maintenance_and_never_parse_data_as_html(scripts):

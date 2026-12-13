@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { applyStatic, baseText, language, LANGUAGES, t } from "../../src/hands/web/js/i18n.js";
 import { MESSAGES } from "../../src/hands/web/js/messages.js";
 
@@ -107,4 +108,48 @@ test("applyStatic 換掉 data-i18n 的文字與 data-i18n-attr 的屬性", () =>
   withLanguage("en", () => applyStatic(root));
   assert.equal(text.textContent, "Library");
   assert.deepEqual(attributes, { placeholder: "Search titles, summaries or full text…", "aria-label": "Search memories" });
+});
+
+// ------------------------------------------------------------------ 頁面（index.html）
+
+const HTML = readFileSync(new URL("../../src/hands/web/index.html", import.meta.url), "utf8");
+const decode = (text) => text.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+test("頁面上 data-i18n 的元素只有文字，鍵都在字典裡，文字就是繁體中文的原文", () => {
+  const total = [...HTML.matchAll(/\sdata-i18n="/g)].length;
+  const matches = [...HTML.matchAll(/<([a-z0-9]+)\b[^>]*\sdata-i18n="([^"]+)"[^>]*>([^<]*)<\/\1>/g)];
+  assert.ok(total > 50, `只找到 ${total} 個 data-i18n`);
+  assert.equal(matches.length, total, "有 data-i18n 的元素裡面不能有其他元素");
+  for (const [, , key, text] of matches) {
+    assert.ok(MESSAGES[key], `字典裡沒有 ${key}`);
+    assert.equal(decode(text), MESSAGES[key]["zh-Hant"], key);
+  }
+});
+
+test("頁面上 data-i18n-attr 的鍵都在字典裡，屬性就是繁體中文的原文", () => {
+  const tags = [...HTML.matchAll(/<[a-z0-9]+\b[^>]*\sdata-i18n-attr="([^"]+)"[^>]*>/g)];
+  assert.ok(tags.length > 10, `只找到 ${tags.length} 個 data-i18n-attr`);
+  for (const [tag, spec] of tags) {
+    for (const pair of spec.trim().split(/\s+/)) {
+      const [name, key] = pair.split(":");
+      assert.ok(MESSAGES[key], `字典裡沒有 ${key}`);
+      const value = tag.match(new RegExp(`\\s${name}="([^"]*)"`));
+      assert.ok(value, `${key}：元素沒有 ${name} 屬性`);
+      assert.equal(decode(value[1]), MESSAGES[key]["zh-Hant"], `${key}（${name}）`);
+    }
+  }
+});
+
+test("兩個語言選單都列四種語言，用各自的名稱，並標上 lang", () => {
+  for (const id of ["ui-lang", "settings-lang"]) {
+    const select = HTML.match(new RegExp(`<select id="${id}">(.*?)</select>`));
+    assert.ok(select, id);
+    const options = [...select[1].matchAll(/<option value="([^"]+)" lang="([^"]+)">([^<]+)<\/option>/g)].map(([, value, lang, name]) => [value, lang, name]);
+    assert.deepEqual(options, [
+      ["zh-Hant", "zh-Hant", "繁體中文"],
+      ["en", "en", "English"],
+      ["ja", "ja", "日本語"],
+      ["ko", "ko", "한국어"],
+    ]);
+  }
 });

@@ -62,6 +62,16 @@
   --mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace;
 }
 
+/* 介面語言（0.3.4，frontendspec 第 15 節）：lang.js 設 <html lang>。日文、韓文的介面改用各自的字型；
+   資料照原文顯示，缺字時由後面的繁體中文字型補上。英文沿用上面的字型。 */
+:root:lang(ja) {
+  --font: "Segoe UI", "Yu Gothic UI", Meiryo, "Hiragino Sans", "Noto Sans JP", "Microsoft JhengHei UI", system-ui, sans-serif;
+}
+
+:root:lang(ko) {
+  --font: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Microsoft JhengHei UI", system-ui, sans-serif;
+}
+
 :root[data-theme="dark"] {
   color-scheme: dark;
   --surface: #151a21;
@@ -131,6 +141,11 @@
 html,
 body {
   margin: 0;
+}
+
+/* 不是繁體中文時，main.js 換好文字之前先不顯示，免得先閃一下中文；lang.js 最多等 2 秒。 */
+html[data-i18n-pending] body {
+  visibility: hidden;
 }
 
 body {
@@ -771,6 +786,13 @@ button {
 
 .foot-button:hover {
   background: var(--surface-muted);
+}
+
+/* 按鈕上的文字在比較長的語言放不下時省略成「…」。 */
+.foot-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* 深淺色按鈕用主色，和參考圖一樣 */

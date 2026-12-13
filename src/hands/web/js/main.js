@@ -5,6 +5,7 @@ import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSessio
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { el } from "./dom.js";
 import { closeAccountMenu, initHeader, renderAccount, startSync } from "./header.js";
+import { applyStatic } from "./i18n.js";
 import { hydrateIcons } from "./icons.js";
 import { KIND_ORDER, KINDS } from "./labels.js";
 import { markSelected, renderCards, renderCount, renderEmpty, renderKindCounts } from "./list.js";
@@ -513,6 +514,8 @@ function bindEvents() {
 }
 
 function start() {
+  // 頁面上寫死的是繁體中文，先換成目前的語言（frontendspec 第 15 節）。
+  applyStatic(document);
   hydrateIcons(document.body);
   const panels = initPanels({ onOpenSettings: loadAbout });
   initHeader({
@@ -532,6 +535,8 @@ function start() {
   loadAbout();
   route();
   if (!state.sessionsLoaded) loadSessionCount();
+  // 文字都換好了才顯示頁面（lang.js 在不是繁體中文時先藏起來）。
+  document.documentElement.removeAttribute("data-i18n-pending");
 }
 
 start();
