@@ -1,7 +1,7 @@
 # 前端規格：三欄工作台
 
 - 日期：2026-12-13
-- 狀態：使用者已確認設計（2026-12-13）：第 9 節全部照建議。0.3.1 已實作；實作時的調整見第 12 節，驗收見 [evidence](../evidence/2026-12-13-three-column-ui.md)。0.3.2（第 13 節）已在 `feature/hands-v2` 實作，等使用者確認；調整見 13.9，驗收見 [evidence](../evidence/2026-12-13-header-sidebar-panels.md)
+- 狀態：使用者已確認設計（2026-12-13）：第 9 節全部照建議。0.3.1 已實作；實作時的調整見第 12 節，驗收見 [evidence](../evidence/2026-12-13-three-column-ui.md)。0.3.2（第 13 節）已實作，使用者看過並排截圖後同意通過（2026-12-13）；調整見 13.9，驗收見 [evidence](../evidence/2026-12-13-header-sidebar-panels.md)
 - 預計版本：0.3.1（不改 schema；API v1 只新增欄位與條件）。0.3.2 追加名稱、右上角與左下角，見第 13 節
 - 實作計畫：[../plans/2026-12-13-frontend-three-column.md](../plans/2026-12-13-frontend-three-column.md)
 - 設計圖：[frontend-mockup-three-column.webp](../../images/frontend-mockup-three-column.webp)（使用者提供，2026-12-13）
