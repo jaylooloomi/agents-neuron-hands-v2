@@ -30,6 +30,7 @@
 | [2026-12-13-three-column-ui.md](2026-12-13-three-column-ui.md) | 網頁畫面改版成三欄工作台（0.3.1）：自動測試、和設計圖並排比對、各種寬度與深色模式、互動、用正式工作庫唯讀快照檢查長內容、任務使用次數，打包檢查發現的舊檔問題與 bootstrap 的修正（E62），以及 PR 審查指出的捲到底自動載入問題 |
 | [2026-12-13-update-0.3.1.md](2026-12-13-update-0.3.1.md) | 正式環境更新到 0.3.1：依 hands-install 的步驟 pull 並重跑安裝；安裝前清掉 `build/lib`，舊的 `app.js` 不再出現；服務、工作庫、同步、網頁檔與網頁畫面的查核 |
 | [2026-12-13-header-sidebar-panels.md](2026-12-13-header-sidebar-panels.md) | 名稱、右上角與左下角（0.3.2）：自動測試、和三張參考圖並排比對、12 種寬度的頂部、互動與 Esc 的順序、讀取失敗時的顯示；隔離環境的資料專案用 github.com 的示意網址，推送網址指向本機 bare 遠端；修正 0.3.1 同步狀態讀不到時顯示「null」的問題 |
+| [2026-12-13-update-0.3.2.md](2026-12-13-update-0.3.2.md) | 正式環境更新到 0.3.2：依 hands-install 的步驟 pull 並重跑安裝；服務、工作庫、同步、新的 API（`remote_host`、`v1/about`）、網頁檔與網頁畫面的查核 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
