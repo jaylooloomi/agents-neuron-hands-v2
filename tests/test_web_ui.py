@@ -90,7 +90,7 @@ def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, script
     assert "style=" not in html
     for name, script in scripts.items():
         for imported in re.findall(r'from\s+"([^"]+)"', script):
-            assert re.fullmatch(r"\./([a-z]+)\.js", imported), f"{name}: {imported}"
+            assert re.fullmatch(r"\./([a-z][a-z0-9]*)\.js", imported), f"{name}: {imported}"
             assert imported[2:-3] in JS_MODULES, f"{name}: {imported}"
     for path in ASSETS:
         text = client.get(path).text.replace(SVG_NAMESPACE, "")
