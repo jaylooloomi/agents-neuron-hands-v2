@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  apiErrorMessage,
   describeAccount,
   describeResult,
   describeSessionStatus,
@@ -271,4 +272,116 @@ test("可以複製的 prompt：只在有新訊息時提供", () => {
   assert.equal(sessionPrompt({ ...base, status: "no_new" }), null);
   assert.equal(sessionPrompt({ ...base, status: "file_missing" }), null);
   assert.equal(sessionPrompt(null), null);
+});
+
+// ------------------------------------------------------------------ API 的錯誤（0.3.4）
+
+test("API 的錯誤：繁體中文照舊顯示服務的訊息，沒有訊息時才用對應的文字", () => {
+  assert.equal(apiErrorMessage({ code: "busy", message: "資料庫忙碌中", status: 503 }), "資料庫忙碌中");
+  assert.equal(apiErrorMessage({ status: 404 }), "hands 服務回應錯誤（HTTP 404）。");
+  assert.equal(apiErrorMessage({ code: "busy", status: 503 }), "hands 服務忙碌中，請稍後再試。");
+  assert.equal(apiErrorMessage(null), "hands 服務沒有在執行：請執行 hands ui，再重新整理這一頁。");
+});
+
+// ------------------------------------------------------------------ 其他語言（0.3.4，frontendspec 第 15 節）
+
+function withLanguage(code, run) {
+  const saved = globalThis.handsLang;
+  globalThis.handsLang = { resolved: () => code };
+  try {
+    return run();
+  } finally {
+    if (saved === undefined) delete globalThis.handsLang;
+    else globalThis.handsLang = saved;
+  }
+}
+
+const AT = "2026-12-10T01:00:00Z";
+const SESSION = { agent_tool: "claude-code", session_id: "0f3c-77", status: "new_messages", new_messages: 2, title: "Fix login" };
+
+// 每個文字函式的每種寫法各一個；資料只用英文，才看得出介面有沒有漏翻。
+function samples() {
+  return {
+    syncGithub: describeSync({ enabled: true, state: "synced", remote_host: "github.com", last_push_ok_at: AT }).label,
+    syncDetail: describeSync({ enabled: true, state: "pending_push", last_push_ok_at: AT, last_error_code: "offline" }).detail,
+    syncPushOff: describeSync({ enabled: true, state: "synced", push_enabled: false }).detail,
+    syncFailed: describeSync({ enabled: true, state: "snapshot_failed", last_error_code: "remote_diverged" }).label,
+    syncNull: describeSync(null).label,
+    storageLabel: describeStorage({ home_bytes: 1024, disk_total_bytes: 4096, disk_free_bytes: 1024 }).label,
+    storageDetail: describeStorage({ home_bytes: 1024, disk_total_bytes: 4096, disk_free_bytes: 1024 }).detail,
+    themeLight: themeToggleView("dark").label,
+    themeAction: themeToggleView("light").action,
+    untitled: sessionLabel({}),
+    newCount: describeSessionStatus({ status: "new_messages", new_messages: 3 }).label,
+    noNew: describeSessionStatus({ status: "no_new" }).label,
+    via: describeVia({ via: "batch", job: { title: "weekly" } }),
+    viaSource: describeVia({ via: "source" }),
+    result: describeResult({ created: 9, updated: 4, skipped: 4, conflicts: 1 }),
+    noteBatch: sessionNote({ ...SESSION, last_message_at: AT }),
+    noteSome: sessionNote({ status: "new_messages" }),
+    noteSource: sessionNote({ ...SESSION, via: "source" }),
+    noteNoNew: sessionNote({ status: "no_new" }),
+    noteMissing: sessionNote({ status: "file_missing" }),
+    noteOther: sessionNote({ status: "unknown", agent_tool: "codex" }),
+    noteUnknown: sessionNote({ status: "unknown", agent_tool: "claude-code" }),
+    promptBatch: sessionPrompt(SESSION),
+    promptSource: sessionPrompt({ ...SESSION, via: "source" }),
+    errorBusy: apiErrorMessage({ code: "busy", message: "資料庫忙碌中", status: 503 }),
+    errorUnknown: apiErrorMessage({ code: "weird", message: "怪怪的", status: 500 }),
+    errorHttp: apiErrorMessage({ status: 404 }),
+    errorOffline: apiErrorMessage(null),
+  };
+}
+
+const HAN_OR_KANA = /[\u3040-\u30ff\u3400-\u9fff]/;
+const FULLWIDTH = /[\u3000-\u303f\uff00-\uffef]/;
+const HANGUL = /[\uac00-\ud7af]/;
+
+test("英文：文字函式的結果", () => {
+  withLanguage("en", () => {
+    const text = samples();
+    assert.equal(text.syncGithub, "GitHub · Synced");
+    assert.equal(text.syncDetail, `Last push: ${formatTime(AT)}; Reason: Offline`);
+    assert.equal(text.syncPushOff, "Push is off: changes are only committed to the local data project");
+    assert.equal(text.storageLabel, "1.0 KB · 1.0 KB free");
+    assert.equal(text.storageDetail, "hands working directory: 1.0 KB (excluding the runtime); disk: 1.0 KB free, 75% used");
+    assert.equal(text.newCount, "3 new messages");
+    assert.equal(describeSessionStatus({ status: "new_messages", new_messages: 1 }).label, "1 new message");
+    assert.equal(text.via, "Batch distill (weekly)");
+    assert.equal(text.result, "9 added, 4 updated, 4 skipped, 1 unresolved conflict");
+    assert.equal(
+      text.noteBatch,
+      `There are 2 new messages since the last distill (latest at ${formatTime(AT)}). Copy the prompt below to distill only the new part.`,
+    );
+    assert.equal(sessionNote({ status: "new_messages", new_messages: 1 }), "There is 1 new message since the last distill. Copy the prompt below to distill only the new part.");
+    assert.equal(text.promptBatch, "Use hands-batch-distill to distill what is new in this session since the last distill: 0f3c-77 (Fix login)");
+    assert.equal(text.promptSource, "Use hands-batch-distill to distill this entire session again: 0f3c-77 (Fix login)");
+    assert.equal(sessionPrompt({ ...SESSION, title: "" }), "Use hands-batch-distill to distill what is new in this session since the last distill: 0f3c-77");
+    assert.equal(text.errorBusy, "The hands service is busy. Try again in a moment.");
+    assert.equal(text.errorUnknown, "The hands service returned an error (weird, HTTP 500).");
+    assert.equal(text.errorHttp, "The hands service returned an error (HTTP 404).");
+    for (const [name, value] of Object.entries(text)) {
+      assert.doesNotMatch(value, HAN_OR_KANA, name);
+      assert.doesNotMatch(value, FULLWIDTH, name);
+    }
+  });
+});
+
+test("日文與韓文：文字函式的結果都換成這個語言", () => {
+  const chinese = samples();
+  for (const lang of ["ja", "ko"]) {
+    withLanguage(lang, () => {
+      for (const [name, value] of Object.entries(samples())) {
+        assert.notEqual(value, chinese[name], `${lang} ${name} 沒有翻譯`);
+        if (lang === "ko") {
+          assert.doesNotMatch(value, HAN_OR_KANA, `${lang} ${name}`);
+          assert.doesNotMatch(value, FULLWIDTH, `${lang} ${name}`);
+        } else {
+          assert.doesNotMatch(value, HANGUL, `${lang} ${name}`);
+        }
+      }
+    });
+  }
+  withLanguage("ja", () => assert.equal(describeResult({ created: 9, updated: 4, skipped: 4, conflicts: 1 }), "新規 9、更新 4、スキップ 4、未解決の衝突 1"));
+  withLanguage("ko", () => assert.equal(describeSessionStatus({ status: "new_messages", new_messages: 3 }).label, "새 메시지 3개"));
 });

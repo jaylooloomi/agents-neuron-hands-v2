@@ -4,119 +4,121 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>hands 成果瀏覽</title>
+<title data-i18n="app.title">hands 成果瀏覽</title>
 <link rel="icon" href="data:,">
 <script src="/ui/js/theme.js"></script>
+<script src="/ui/js/lang.js"></script>
+<script src="/ui/js/layout.js"></script>
 <link rel="stylesheet" href="/ui/app.css">
 <script type="module" src="/ui/js/main.js"></script>
 </head>
 <body>
 <div class="app" id="app" data-view="list">
   <header class="topbar">
-    <button class="drawer-toggle" id="drawer-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="篩選">
-      <span data-icon="panel-left"></span><span class="drawer-label">篩選</span>
+    <button class="drawer-toggle" id="drawer-toggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="篩選" data-i18n-attr="aria-label:top.filters">
+      <span data-icon="panel-left"></span><span class="drawer-label" data-i18n="top.filters">篩選</span>
     </button>
     <div class="brand">
       <span class="brand-logo" id="brand-logo"></span>
       <span class="brand-name">Neuron Hands</span>
       <span class="brand-tag">v2</span>
+      <span class="brand-version" id="brand-version" hidden></span>
     </div>
     <span class="brand-divider" aria-hidden="true"></span>
-    <p class="tagline">個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）</p>
+    <p class="tagline" title="個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）" data-i18n="app.tagline" data-i18n-attr="title:app.tagline">個人的可重用工作經驗、習慣、標準與流程庫（人與 AI 協作）</p>
     <div class="global-search" role="search">
       <span data-icon="search" data-size="20"></span>
-      <input id="global-q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
+      <input id="global-q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果" data-i18n-attr="placeholder:top.searchPlaceholder aria-label:top.searchLabel" aria-keyshortcuts="Control+K Meta+K" autocomplete="off" spellcheck="false">
       <kbd class="shortcut" id="shortcut" aria-hidden="true"></kbd>
     </div>
     <div class="top-actions">
-      <div class="sync has-tip" id="sync" tabindex="0" role="status" aria-label="同步狀態"></div>
+      <div class="sync has-tip" id="sync" tabindex="0" role="status" aria-label="同步狀態" data-i18n-attr="aria-label:top.sync"></div>
       <span class="top-divider" aria-hidden="true"></span>
-      <button type="button" class="top-button" id="settings-top" aria-label="設定" aria-haspopup="dialog" aria-controls="settings-dialog">
-        <span data-icon="settings" data-size="22"></span><span class="top-label">設定</span>
+      <button type="button" class="top-button" id="settings-top" aria-label="設定" data-i18n-attr="aria-label:settings.title" aria-haspopup="dialog" aria-controls="settings-dialog">
+        <span data-icon="settings" data-size="22"></span><span class="top-label" data-i18n="settings.title">設定</span>
       </button>
       <div class="account" id="account">
-        <button type="button" class="top-button account-button" id="account-button" aria-label="帳號" aria-expanded="false" aria-controls="account-menu">
-          <span class="avatar" id="avatar" aria-hidden="true"></span><span class="top-label">帳號</span>
+        <button type="button" class="top-button account-button" id="account-button" aria-label="帳號" data-i18n-attr="aria-label:account.title" aria-expanded="false" aria-controls="account-menu">
+          <span class="avatar" id="avatar" aria-hidden="true"></span><span class="top-label" data-i18n="account.title">帳號</span>
         </button>
-        <div class="account-menu" id="account-menu" role="region" aria-label="帳號" hidden></div>
+        <div class="account-menu" id="account-menu" role="region" aria-label="帳號" data-i18n-attr="aria-label:account.title" hidden></div>
       </div>
     </div>
   </header>
   <p id="banner" class="banner" role="alert" hidden></p>
   <div class="columns">
-    <aside class="sidebar" id="sidebar" aria-label="側欄">
-      <nav class="sidebar-nav" aria-label="瀏覽">
+    <aside class="sidebar" id="sidebar" aria-label="側欄" data-i18n-attr="aria-label:nav.sidebar">
+      <nav class="sidebar-nav" aria-label="瀏覽" data-i18n-attr="aria-label:nav.browse">
         <button type="button" class="nav-item nav-home" id="nav-home">
-          <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label">成果庫</span>
+          <span data-icon="layers" data-size="22" class="nav-icon"></span><span class="nav-label" data-i18n="nav.home">成果庫</span>
         </button>
-        <h2 class="nav-heading" id="nav-kinds-heading">依類型瀏覽</h2>
+        <ul class="nav-list" id="nav-sessions" aria-label="沉澱紀錄" data-i18n-attr="aria-label:nav.log"></ul>
+        <h2 class="nav-heading" id="nav-kinds-heading" data-i18n="nav.byKind">依類型瀏覽</h2>
         <ul class="nav-list" id="nav-kinds" aria-labelledby="nav-kinds-heading"></ul>
         <hr class="nav-divider">
-        <h2 class="nav-heading" id="nav-domains-heading">依領域瀏覽</h2>
+        <h2 class="nav-heading" id="nav-domains-heading" data-i18n="nav.byDomain">依領域瀏覽</h2>
         <ul class="nav-list" id="nav-domains" aria-labelledby="nav-domains-heading"></ul>
         <hr class="nav-divider">
         <div class="nav-check">
-          <label><input type="checkbox" id="include-disabled"> 包含停用項目</label>
-          <span class="has-tip info-tip" tabindex="0" aria-label="說明" aria-describedby="disabled-tip">
+          <label><input type="checkbox" id="include-disabled"> <span data-i18n="nav.includeDisabled">包含停用項目</span></label>
+          <span class="has-tip info-tip" tabindex="0" aria-label="說明" data-i18n-attr="aria-label:nav.info" aria-describedby="disabled-tip">
             <span data-icon="info" data-size="18"></span>
-            <span class="tip" role="tooltip" id="disabled-tip">勾選後，也列出已停用（被取代或過時）的成果</span>
+            <span class="tip" role="tooltip" id="disabled-tip" data-i18n="nav.includeDisabledTip">勾選後，也列出已停用（被取代或過時）的成果</span>
           </span>
         </div>
-        <hr class="nav-divider">
-        <h2 class="nav-heading" id="nav-sessions-heading">沉澱紀錄</h2>
-        <ul class="nav-list" id="nav-sessions" aria-labelledby="nav-sessions-heading"></ul>
       </nav>
       <div class="sidebar-foot">
         <div class="foot-field">
-          <label class="foot-label" for="ui-lang">介面語言</label>
+          <label class="foot-label" for="ui-lang" data-i18n="language.label">介面語言</label>
           <span class="select-box foot-select">
-            <select id="ui-lang"><option value="zh-Hant" selected>繁體中文</option></select><span data-icon="chevron-down" data-size="18"></span>
+            <select id="ui-lang"><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select><span data-icon="chevron-down" data-size="18"></span>
           </span>
         </div>
         <div class="foot-buttons">
-          <button type="button" class="foot-button theme-toggle" id="theme-toggle"><span class="theme-icon" id="theme-icon"></span><span id="theme-label">深色</span></button>
-          <button type="button" class="foot-button" id="settings-side" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings" data-size="18"></span>設定</button>
-          <button type="button" class="foot-button" id="help-side" aria-haspopup="dialog" aria-controls="help-dialog"><span data-icon="circle-question-mark" data-size="18"></span>說明</button>
+          <button type="button" class="foot-button theme-toggle" id="theme-toggle"><span class="theme-icon" id="theme-icon"></span><span class="foot-text" id="theme-label" data-i18n="theme.dark">深色</span></button>
+          <button type="button" class="foot-button" id="settings-side" aria-haspopup="dialog" aria-controls="settings-dialog"><span data-icon="settings" data-size="18"></span><span class="foot-text" data-i18n="settings.title">設定</span></button>
+          <button type="button" class="foot-button" id="help-side" aria-haspopup="dialog" aria-controls="help-dialog"><span data-icon="circle-question-mark" data-size="18"></span><span class="foot-text" data-i18n="help.title">說明</span></button>
         </div>
         <div class="storage has-tip" id="storage" tabindex="0" aria-describedby="storage-tip">
           <span data-icon="hard-drive" data-size="22" class="storage-icon"></span>
           <span class="storage-text">
-            <span class="storage-title">本機儲存</span>
-            <span class="storage-value" id="storage-value">讀取中…</span>
-            <meter class="storage-meter" id="storage-meter" min="0" max="1" value="0" aria-label="磁碟已用比例"></meter>
+            <span class="storage-title" data-i18n="storage.title">本機儲存</span>
+            <span class="storage-value" id="storage-value" data-i18n="app.loading">讀取中…</span>
+            <meter class="storage-meter" id="storage-meter" min="0" max="1" value="0" aria-label="磁碟已用比例" data-i18n-attr="aria-label:storage.meter"></meter>
           </span>
-          <span class="tip" role="tooltip" id="storage-tip">讀取中…</span>
+          <span class="tip" role="tooltip" id="storage-tip" data-i18n="app.loading">讀取中…</span>
         </div>
       </div>
     </aside>
+    <div class="sidebar-resizer" id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-controls="sidebar" tabindex="0" aria-label="調整側欄寬度" title="拖拉可調整側欄寬度，按兩下回到預設寬度" data-i18n-attr="aria-label:nav.resize title:nav.resizeTip"></div>
     <div class="scrim" id="scrim" hidden></div>
-    <section class="list-pane" id="list-pane" aria-label="成果清單">
-      <h2 class="pane-title" id="pane-title">搜尋與篩選</h2>
+    <section class="list-pane" id="list-pane" aria-label="成果清單" data-i18n-attr="aria-label:list.pane">
+      <h2 class="pane-title" id="pane-title" data-i18n="list.title">搜尋與篩選</h2>
       <div class="memory-view" id="memory-view">
       <div class="list-search" role="search">
         <span data-icon="search" data-size="20"></span>
-        <input id="q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果（清單）" autocomplete="off" spellcheck="false">
+        <input id="q" type="search" placeholder="搜尋標題、摘要或全文…" aria-label="搜尋成果（清單）" data-i18n-attr="placeholder:top.searchPlaceholder aria-label:list.searchLabel" autocomplete="off" spellcheck="false">
       </div>
       <div class="filters">
-        <label class="select-field"><span class="select-label">類型：</span>
-          <span class="select-box"><select id="kind"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+        <label class="select-field"><span class="select-label" data-i18n="filter.kind">類型：</span>
+          <span class="select-box"><select id="kind"><option value="" data-i18n="filter.all">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
         </label>
-        <label class="select-field"><span class="select-label">領域：</span>
-          <span class="select-box"><select id="domain"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+        <label class="select-field"><span class="select-label" data-i18n="filter.domain">領域：</span>
+          <span class="select-box"><select id="domain"><option value="" data-i18n="filter.all">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
         </label>
       </div>
       <div class="result-row">
         <p class="result-count" id="result-count" aria-live="polite"></p>
-        <div class="kind-counts" id="kind-counts" role="group" aria-label="依類型篩選"></div>
+        <div class="kind-counts" id="kind-counts" role="group" aria-label="依類型篩選" data-i18n-attr="aria-label:list.kindFilter"></div>
       </div>
       <p class="pane-error" id="list-error" role="alert" hidden></p>
       <ol class="cards" id="list"></ol>
-      <div class="list-end" id="list-end"><button class="more" id="more" type="button" hidden>載入更多</button></div>
+      <div class="list-end" id="list-end"><button class="more" id="more" type="button" hidden data-i18n="list.more">載入更多</button></div>
       </div>
       <div class="session-view" id="session-view" hidden>
         <div class="filters session-filters">
-          <label class="select-field"><span class="select-label">狀態：</span>
-            <span class="select-box"><select id="session-status"><option value="">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
+          <label class="select-field"><span class="select-label" data-i18n="filter.status">狀態：</span>
+            <span class="select-box"><select id="session-status"><option value="" data-i18n="filter.all">全部</option></select><span data-icon="chevron-down" data-size="18"></span></span>
           </label>
         </div>
         <div class="result-row">
@@ -124,11 +126,11 @@
         </div>
         <p class="pane-error" id="session-error" role="alert" hidden></p>
         <ol class="cards" id="session-list"></ol>
-        <div class="list-end" id="session-end"><button class="more" id="session-more" type="button" hidden>載入更多</button></div>
+        <div class="list-end" id="session-end"><button class="more" id="session-more" type="button" hidden data-i18n="list.more">載入更多</button></div>
       </div>
     </section>
-    <section class="detail-pane" id="detail-pane" aria-label="成果內容">
-      <button type="button" class="back" id="back"><span data-icon="arrow-left" data-size="18"></span>返回清單</button>
+    <section class="detail-pane" id="detail-pane" aria-label="成果內容" data-i18n-attr="aria-label:detail.pane">
+      <button type="button" class="back" id="back"><span data-icon="arrow-left" data-size="18"></span><span data-i18n="detail.back">返回清單</span></button>
       <article class="detail" id="detail" aria-labelledby="detail-title"></article>
     </section>
   </div>
@@ -136,59 +138,59 @@
 <dialog class="dialog" id="settings-dialog" aria-labelledby="settings-title">
   <div class="dialog-body">
     <div class="dialog-head">
-      <h2 class="dialog-title" id="settings-title">設定</h2>
-      <button type="button" class="dialog-close" data-close aria-label="關閉"><span data-icon="x" data-size="20"></span></button>
+      <h2 class="dialog-title" id="settings-title" data-i18n="settings.title">設定</h2>
+      <button type="button" class="dialog-close" data-close aria-label="關閉" data-i18n-attr="aria-label:dialog.close"><span data-icon="x" data-size="20"></span></button>
     </div>
     <fieldset class="dialog-section choice">
-      <legend class="dialog-subtitle">外觀</legend>
-      <label class="choice-item"><input type="radio" name="theme-choice" value="system"> 跟隨系統</label>
-      <label class="choice-item"><input type="radio" name="theme-choice" value="light"> 淺色</label>
-      <label class="choice-item"><input type="radio" name="theme-choice" value="dark"> 深色</label>
+      <legend class="dialog-subtitle" data-i18n="settings.appearance">外觀</legend>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="system"> <span data-i18n="theme.system">跟隨系統</span></label>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="light"> <span data-i18n="theme.light">淺色</span></label>
+      <label class="choice-item"><input type="radio" name="theme-choice" value="dark"> <span data-i18n="theme.dark">深色</span></label>
     </fieldset>
     <div class="dialog-section">
-      <label class="dialog-subtitle" for="settings-lang">介面語言</label>
+      <label class="dialog-subtitle" for="settings-lang" data-i18n="language.label">介面語言</label>
       <span class="select-box dialog-select">
-        <select id="settings-lang"><option value="zh-Hant" selected>繁體中文</option></select><span data-icon="chevron-down" data-size="18"></span>
+        <select id="settings-lang"><option value="zh-Hant" lang="zh-Hant">繁體中文</option><option value="en" lang="en">English</option><option value="ja" lang="ja">日本語</option><option value="ko" lang="ko">한국어</option></select><span data-icon="chevron-down" data-size="18"></span>
       </span>
-      <p class="dialog-note">目前只有繁體中文。</p>
+      <p class="dialog-note" data-i18n="settings.languageNote">換語言後會重新載入這一頁。成果的內容照原文顯示，不會翻譯。</p>
     </div>
     <div class="dialog-section">
-      <h3 class="dialog-subtitle">這台電腦的 hands</h3>
+      <h3 class="dialog-subtitle" data-i18n="settings.thisComputer">這台電腦的 hands</h3>
       <dl class="about-list" id="about-list"></dl>
     </div>
-    <p class="dialog-foot">這裡只能看；要改設定，請用 hands 指令。</p>
+    <p class="dialog-foot" data-i18n="settings.readOnly">這裡只能看；要改設定，請用 hands 指令。</p>
   </div>
 </dialog>
 <dialog class="dialog" id="help-dialog" aria-labelledby="help-title">
   <div class="dialog-body">
     <div class="dialog-head">
-      <h2 class="dialog-title" id="help-title">說明</h2>
-      <button type="button" class="dialog-close" data-close aria-label="關閉"><span data-icon="x" data-size="20"></span></button>
+      <h2 class="dialog-title" id="help-title" data-i18n="help.title">說明</h2>
+      <button type="button" class="dialog-close" data-close aria-label="關閉" data-i18n-attr="aria-label:dialog.close"><span data-icon="x" data-size="20"></span></button>
     </div>
     <div class="dialog-section">
-      <h3 class="dialog-subtitle">這個畫面只能看</h3>
-      <p class="dialog-text">可以搜尋、篩選、看全文，也可以複製建議 prompt。要修正、停用、還原或標記驗證，請在 Claude Code 裡說（hands-adjust）。在這裡看全文不計使用次數。</p>
+      <h3 class="dialog-subtitle" data-i18n="help.readOnly">這個畫面只能看</h3>
+      <p class="dialog-text" data-i18n="help.readOnlyText">可以搜尋、篩選、看全文，也可以複製建議 prompt。要修正、停用、還原或標記驗證，請在 Claude Code 裡說（hands-adjust）。在這裡看全文不計使用次數。</p>
     </div>
     <div class="dialog-section">
-      <h3 class="dialog-subtitle">已沉澱的對話</h3>
-      <p class="dialog-text">列出 hands 沉澱過的對話：最近一次沉澱的時間與方式、之後有沒有新訊息，以及產生的成果。有新訊息時，可以複製 prompt，請 hands 只沉澱新的部分。這份紀錄只存在這台電腦。</p>
+      <h3 class="dialog-subtitle" data-i18n="nav.sessions">已沉澱的對話</h3>
+      <p class="dialog-text" data-i18n="help.sessionsText">列出 hands 沉澱過的對話：最近一次沉澱的時間與方式、之後有沒有新訊息，以及產生的成果。有新訊息時，可以複製 prompt，請 hands 只沉澱新的部分。這份紀錄只存在這台電腦。</p>
     </div>
     <div class="dialog-section">
-      <h3 class="dialog-subtitle">快捷鍵</h3>
+      <h3 class="dialog-subtitle" data-i18n="help.keys">快捷鍵</h3>
       <dl class="key-list">
-        <dt><kbd>Ctrl K</kbd>（Mac 是 <kbd>⌘ K</kbd>）</dt><dd>跳到搜尋框</dd>
-        <dt><kbd>Esc</kbd></dt><dd>清除搜尋，或關閉側欄與視窗</dd>
-        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>在清單卡片之間移動</dd>
-        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd></dt><dd>切換全文、來源與歷史分頁</dd>
+        <dt><kbd>Ctrl K</kbd></dt><dd data-i18n="help.keySearch">跳到搜尋框（Mac 用 ⌘ K）</dd>
+        <dt><kbd>Esc</kbd></dt><dd data-i18n="help.keyEsc">清除搜尋，或關閉側欄與視窗</dd>
+        <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd data-i18n="help.keyCards">在清單卡片之間移動</dd>
+        <dt><kbd>←</kbd> <kbd>→</kbd> <kbd>Home</kbd> <kbd>End</kbd></dt><dd data-i18n="help.keyTabs">切換全文、來源與歷史分頁</dd>
       </dl>
     </div>
     <div class="dialog-section">
-      <h3 class="dialog-subtitle">四種類型</h3>
+      <h3 class="dialog-subtitle" data-i18n="help.kinds">四種類型</h3>
       <dl class="kind-list">
-        <dt data-kind="experience"><span data-icon="book-open" data-size="18"></span>經驗</dt><dd>實際發生的事、結果與教訓；踩過的坑也算。</dd>
-        <dt data-kind="preference"><span data-icon="sliders-knobs" data-size="18"></span>偏好與習慣</dt><dd>偏愛或慣常的做法、格式與風格。</dd>
-        <dt data-kind="standard"><span data-icon="shield-check" data-size="18"></span>規範與標準</dt><dd>明確的要求、禁止事項或驗收條件。</dd>
-        <dt data-kind="procedure"><span data-icon="workflow" data-size="18"></span>流程</dt><dd>完成某件事的步驟、條件分支與完成檢查。</dd>
+        <dt data-kind="experience"><span data-icon="book-open" data-size="18"></span><span data-i18n="kind.experience">經驗</span></dt><dd data-i18n="kind.experience.about">實際發生的事、結果與教訓；踩過的坑也算。</dd>
+        <dt data-kind="preference"><span data-icon="sliders-knobs" data-size="18"></span><span data-i18n="kind.preference">偏好與習慣</span></dt><dd data-i18n="kind.preference.about">偏愛或慣常的做法、格式與風格。</dd>
+        <dt data-kind="standard"><span data-icon="shield-check" data-size="18"></span><span data-i18n="kind.standard">規範與標準</span></dt><dd data-i18n="kind.standard.about">明確的要求、禁止事項或驗收條件。</dd>
+        <dt data-kind="procedure"><span data-icon="workflow" data-size="18"></span><span data-i18n="kind.procedure">流程</span></dt><dd data-i18n="kind.procedure.about">完成某件事的步驟、條件分支與完成檢查。</dd>
       </dl>
     </div>
   </div>

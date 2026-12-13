@@ -58,8 +58,48 @@
   --radius: 8px;
   --radius-lg: 10px;
   --header-h: 72px;
-  --font: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
-  --mono: "Cascadia Mono", Consolas, "SF Mono", ui-monospace, monospace;
+  /* --font-data：成果與對話的內容用的字型，不跟著介面語言換（0.3.4）；--font 是介面的字型。 */
+  --font-data: "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+  --font: var(--font-data);
+  /* 等寬字型沒有中日韓文字。要接其他字型時用 --mono-latin：泛用的 monospace 在日文、韓文的頁面會對到有漢字的
+     日文、韓文字型（例如 MS Gothic），後面接的字型就用不到了。 */
+  --mono-latin: "Cascadia Mono", Consolas, "SF Mono", ui-monospace;
+  --mono: var(--mono-latin), monospace;
+}
+
+/* 介面語言（0.3.4，frontendspec 第 15 節）：lang.js 設 <html lang>。日文、韓文的介面改用各自的字型，
+   英文沿用上面的字型。換行：日文照詞組換行，韓文不在字中間換行，放不下的長字照樣斷開。
+   資料的字型與換行都不跟著換，見下面的 --font-data。 */
+:root:lang(ja) {
+  --font: "Segoe UI", "Yu Gothic UI", Meiryo, "Hiragino Sans", "Noto Sans JP", "Microsoft JhengHei UI", system-ui, sans-serif;
+  word-break: auto-phrase;
+  overflow-wrap: break-word;
+}
+
+:root:lang(ko) {
+  --font: "Segoe UI", "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", "Microsoft JhengHei UI", system-ui, sans-serif;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* 資料照原文顯示（0.3.4）：成果與對話的內容不論介面語言都用 --font-data。日文、韓文的介面字型會把中文的
+   資料畫成日文、韓文的字形（標點的位置也不同），缺字時還會混進別的字型。只裝資料的元素直接列在這裡；
+   和介面文字共用 class 的元素另外加上 data-text（detail.js、sessions.js）。 */
+.data-text,
+.card-title,
+.card-summary,
+.detail-title,
+.info-bullets,
+.keyword,
+.md,
+.source-title,
+.session-memory-title {
+  font-family: var(--font-data);
+  word-break: normal;
+}
+
+.prompt-text.data-text {
+  font-family: var(--mono-latin), var(--font-data);
 }
 
 :root[data-theme="dark"] {
@@ -131,6 +171,11 @@
 html,
 body {
   margin: 0;
+}
+
+/* 不是繁體中文時，main.js 換好文字之前先不顯示，免得先閃一下中文；lang.js 最多等 2 秒。 */
+html[data-i18n-pending] body {
+  visibility: hidden;
 }
 
 body {
@@ -258,6 +303,16 @@ button {
   line-height: 24px;
 }
 
+/* 工具版本（0.3.4）：名稱旁的小字（GET /v1/about），讀不到時不顯示；未滿 900px 時收起，留給搜尋框。 */
+.brand-version {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--text-soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .brand-divider {
   flex: none;
   width: 1px;
@@ -303,6 +358,7 @@ button {
   box-shadow: 0 0 0 3px var(--primary-soft);
 }
 
+/* 框太窄時提示文字結尾換成「…」，不在字中間切掉（0.3.4：日文、韓文的提示較長；1200 寬時名稱旁多了版本號）。 */
 .global-search input,
 .list-search input {
   flex: 1;
@@ -314,6 +370,7 @@ button {
   background: transparent;
   color: var(--text);
   font-size: 16px;
+  text-overflow: ellipsis;
 }
 
 .global-search input::placeholder,
@@ -549,6 +606,22 @@ button {
   display: block;
 }
 
+/* 同步狀態只剩圖示時（窄畫面，或頂部放不下：header.js 的 fitTopbar 加上 data-compact），
+   狀態文字改放在提示框的第一行；沒有詳情的狀態，提示框也只在這時候出現（0.3.4）。 */
+.topbar[data-compact] .sync-label,
+.tip-label {
+  display: none;
+}
+
+.topbar[data-compact] .tip-label {
+  display: block;
+  font-weight: 700;
+}
+
+.topbar:not([data-compact]) .sync[data-detail="no"] .tip {
+  display: none;
+}
+
 .banner {
   flex: none;
   margin: 0;
@@ -560,11 +633,54 @@ button {
 
 /* ------------------------------------------------------------------ 三欄 */
 
+/* 側欄的寬度可以拖拉（0.3.4）：--sidebar-w 由 layout.js 設定，預設 248px。 */
 .columns {
+  position: relative;
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 248px 424px minmax(0, 1fr);
+  grid-template-columns: var(--sidebar-w, 248px) 424px minmax(0, 1fr);
+}
+
+/* 側欄右邊的線（0.3.4）：拖拉調整寬度，按兩下回到預設；滑鼠移上去、聚焦或拖拉時這條線變成主色。
+   抓的範圍比線寬一些，跨在線的兩邊；左邊只蓋到側欄捲軸的 2px。抽屜沒有這條線（響應式）。 */
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(var(--sidebar-w, 248px) - 3px);
+  z-index: 5;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  background: transparent;
+  transition: background-color 0.15s;
+}
+
+.sidebar-resizer:hover::after,
+.sidebar-resizer:focus-visible::after,
+.sidebar-resizer[data-dragging]::after {
+  background: var(--primary);
+}
+
+.sidebar-resizer:focus-visible {
+  outline: none;
+}
+
+/* 拖拉途中，游標在哪裡都是左右箭頭，也不會選到文字。 */
+:root[data-resizing],
+:root[data-resizing] * {
+  cursor: col-resize !important;
+  user-select: none;
 }
 
 .sidebar-nav,
@@ -587,9 +703,10 @@ button {
   background: var(--surface-sidebar);
 }
 
+/* 右邊少 2px（0.3.4）：清單的欄寬固定之後，「已沉澱的對話」要 102px，原本只剩 101px。 */
 .sidebar-nav {
   flex: 1 1 auto;
-  padding: 14px 14px 24px;
+  padding: 14px 12px 24px 14px;
 }
 
 .nav-item {
@@ -648,6 +765,22 @@ button {
   white-space: nowrap;
 }
 
+/* 英、日、韓文的標籤較長（0.3.4）：字小一號，最多兩行，再放不下才省略成「…」（滑鼠移上去看全文）。
+   日文照詞組換行、韓文不在字中間換行，規則在上面的 :root:lang(ja)、:root:lang(ko)。 */
+:root:not(:lang(zh)) .nav-list .nav-item {
+  gap: 12px;
+  font-size: 16px;
+}
+
+:root:not(:lang(zh)) .nav-list .nav-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 20px;
+  white-space: normal;
+}
+
 .nav-count {
   flex: none;
   min-width: 34px;
@@ -676,8 +809,11 @@ button {
   margin-top: 22px;
 }
 
+/* 欄寬固定成側欄的寬度（minmax(0, 1fr)）：預設的 auto 欄會被最長的標籤撐寬，英文、日文的標籤較長時
+   數字被擠出側欄（0.3.4）。標籤放不下時由 .nav-label 換成省略號。 */
 .nav-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
   padding: 0;
@@ -771,6 +907,22 @@ button {
 
 .foot-button:hover {
   background: var(--surface-muted);
+}
+
+/* 按鈕上的文字在比較長的語言放不下時省略成「…」。 */
+.foot-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 英文、日文、韓文的按鈕文字比較長，一行放不下三個：深淺色自己一行，設定與說明各占一半（0.3.4）。 */
+:root:not(:lang(zh)) .foot-buttons {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:root:not(:lang(zh)) .theme-toggle {
+  grid-column: 1 / -1;
 }
 
 /* 深淺色按鈕用主色，和參考圖一樣 */
@@ -1312,8 +1464,13 @@ button {
   font-weight: 500;
 }
 
-/* 資訊卡 */
+/* 資訊卡：每一列共用卡片的兩欄（subgrid），標籤欄是最長的標籤的寬度，至少 112px（0.3.4：日文的
+   「おすすめプロンプト」是一個詞，112px 放不下時會從字中間斷開；英文的標籤也不必折成兩行）。
+   不支援 subgrid 的瀏覽器沿用固定的 112px。 */
 .info-card {
+  display: grid;
+  grid-template-columns: minmax(112px, max-content) minmax(0, 1fr);
+  column-gap: 12px;
   margin-top: 16px;
   padding: 10px 20px;
   border: 1px solid var(--border);
@@ -1323,7 +1480,9 @@ button {
 
 .info-row {
   display: grid;
+  grid-column: 1 / -1;
   grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: subgrid;
   gap: 4px 12px;
   padding: 6px 0;
 }
@@ -1383,9 +1542,10 @@ button {
   background: var(--surface);
 }
 
+/* 等寬字型沒有中日韓文字：後面接上介面的字型（對話的 prompt 是介面文字）；成果的 prompt 是資料，見 .data-text。 */
 .prompt-text {
   margin: 0;
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font);
   font-size: 13.5px;
   line-height: 1.6;
   white-space: pre-wrap;
@@ -1545,7 +1705,7 @@ button {
   padding: 1px 5px;
   border-radius: 4px;
   background: var(--surface-muted);
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 0.88em;
 }
 
@@ -1696,7 +1856,7 @@ button {
   margin: 0;
   padding: 2px 16px 10px 28px;
   overflow-x: auto;
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 14.5px;
   line-height: 1.45;
   white-space: pre;
@@ -1854,6 +2014,7 @@ button {
     grid-template-columns: repeat(2, max-content max-content);
   }
 
+  .info-card,
   .info-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1924,7 +2085,7 @@ button {
 }
 
 .info-path {
-  font-family: var(--mono);
+  font-family: var(--mono-latin), var(--font-data);
   font-size: 12.5px;
 }
 
@@ -2148,6 +2309,10 @@ button {
     grid-template-columns: 360px minmax(0, 1fr);
   }
 
+  .sidebar-resizer {
+    display: none;
+  }
+
   .drawer-toggle {
     display: inline-flex;
   }
@@ -2227,8 +2392,10 @@ button {
     padding: 0 14px;
   }
 
+  /* 名稱旁的版本號（0.3.4）也收起：這個寬度搜尋框最窄，版本號會再占掉 40px；設定視窗仍看得到工具版本。 */
   .list-search,
-  .shortcut {
+  .shortcut,
+  .brand-version {
     display: none;
   }
 

@@ -4,7 +4,8 @@
 import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSession, getSync, listSessions } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { el } from "./dom.js";
-import { closeAccountMenu, initHeader, renderAccount, startSync } from "./header.js";
+import { closeAccountMenu, initHeader, renderAccount, renderVersion, startSync } from "./header.js";
+import { applyStatic, t } from "./i18n.js";
 import { hydrateIcons } from "./icons.js";
 import { KIND_ORDER, KINDS } from "./labels.js";
 import { markSelected, renderCards, renderCount, renderEmpty, renderKindCounts } from "./list.js";
@@ -18,16 +19,12 @@ import {
   renderSessionEmpty,
   renderSessionFilter,
 } from "./sessions.js";
-import { domainOptions, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
+import { domainOptions, initSidebarResize, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
 import { parseRoute, sessionHash, sessionKey, sessionLabel } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
 const WIDE = window.matchMedia("(min-width: 900px)");
 const DRAWER = window.matchMedia("(max-width: 1199px)");
-const PLACEHOLDER = "點一筆成果，查看全文、來源與版本歷史。";
-const SESSION_PLACEHOLDER = "點一段對話，查看沉澱紀錄、狀態與產生的成果。";
-const TITLE = "hands 成果瀏覽";
-const SESSIONS = "已沉澱的對話";
 const SEARCH_DELAY = 300;
 
 const state = {
@@ -79,7 +76,7 @@ function drawFilters() {
   $("kind").value = state.kind;
   const domainSelect = $("domain");
   domainSelect.replaceChildren(
-    el("option", { value: "", text: "全部" }),
+    el("option", { value: "", text: t("filter.all") }),
     ...domainOptions(state.overview, state.domain).map((option) => el("option", { value: option.value, text: option.label })),
   );
   domainSelect.value = state.domain;
@@ -141,9 +138,9 @@ function setMode(mode) {
   $("app").dataset.mode = mode;
   $("memory-view").hidden = sessions;
   $("session-view").hidden = !sessions;
-  $("pane-title").textContent = sessions ? SESSIONS : "搜尋與篩選";
-  $("list-pane").setAttribute("aria-label", sessions ? SESSIONS : "成果清單");
-  $("detail-pane").setAttribute("aria-label", sessions ? "對話詳情" : "成果內容");
+  $("pane-title").textContent = t(sessions ? "nav.sessions" : "list.title");
+  $("list-pane").setAttribute("aria-label", t(sessions ? "nav.sessions" : "list.pane"));
+  $("detail-pane").setAttribute("aria-label", t(sessions ? "session.detailPane" : "detail.pane"));
   drawFilters();
   if (sessions) revealSessionsNav();
 }
@@ -192,11 +189,11 @@ const memoryPager = createPager({
   more: $("more"),
   fetchPage: (offset) => findMemories({ q: state.q, kind: state.kind, domain: state.domain, includeDisabled: state.includeDisabled, offset }),
   onStart: () => {
-    renderCount("讀取中…");
+    renderCount(t("app.loading"));
     listError("");
   },
   onPage: (result, append) => {
-    renderCount(`共 ${result.total} 筆結果`);
+    renderCount(t("list.count", { count: result.total }));
     renderKindCounts(result.kind_counts, state.kind, (kind) => setKind(state.kind === kind ? "" : kind));
     if (!append && result.no_match) renderEmpty(clearFilters);
     else renderCards(result.items, { append, selected: state.selected });
@@ -252,13 +249,13 @@ const sessionPager = createPager({
   more: $("session-more"),
   fetchPage: (offset) => listSessions({ status: state.sessionStatus, offset }),
   onStart: () => {
-    renderSessionCount("讀取中…");
+    renderSessionCount(t("app.loading"));
     sessionError("");
   },
   onPage: (result, append) => {
     setSessionCount(result.counts && result.counts.all);
     renderSessionFilter(result.counts, state.sessionStatus);
-    renderSessionCount(`共 ${result.total} 段對話`);
+    renderSessionCount(t("session.count", { count: result.total }));
     if (!append && !result.items.length) renderSessionEmpty({ filtered: Boolean(state.sessionStatus), onClear: () => setSessionStatus("") });
     else renderSessionCards(result.items, { append, selected: sessionKey(state.session) });
     if (!append && state.firstSessions) {
@@ -322,13 +319,13 @@ function showList({ list, match, placeholder, title, narrow }) {
 function enterDetail(narrow) {
   if (narrow && $("app").dataset.view === "list") state.scroll[state.mode] = window.scrollY;
   setView("detail");
-  document.title = state.mode === "sessions" ? `${SESSIONS}｜${TITLE}` : TITLE;
+  document.title = state.mode === "sessions" ? t("app.titleWith", { title: t("nav.sessions") }) : t("app.title");
   if (narrow) window.scrollTo(0, 0);
-  $("detail").replaceChildren(renderDetailMessage("讀取中…"));
+  $("detail").replaceChildren(renderDetailMessage(t("app.loading")));
 }
 
 function detailReady(title) {
-  document.title = `${title}｜${TITLE}`;
+  document.title = t("app.titleWith", { title });
   $("detail-pane").scrollTop = 0;
   if (!WIDE.matches) window.scrollTo(0, 0);
 }
@@ -345,7 +342,7 @@ async function showDetail(id) {
   state.clickedCard = "";
   markSelected(id);
   if (!id) {
-    showList({ list: $("list"), match: (card) => card.dataset.id === previous, placeholder: PLACEHOLDER, title: TITLE, narrow });
+    showList({ list: $("list"), match: (card) => card.dataset.id === previous, placeholder: t("detail.placeholder"), title: t("app.title"), narrow });
     return;
   }
   enterDetail(narrow);
@@ -353,7 +350,7 @@ async function showDetail(id) {
     const [memory, revisions] = await Promise.all([getMemory(id), getRevisions(id)]);
     if (seq !== state.detailSeq) return;
     if (!memory) {
-      detail.replaceChildren(renderDetailMessage(`找不到成果 ${id}。`, { error: true }));
+      detail.replaceChildren(renderDetailMessage(t("detail.notFound", { id }), { error: true }));
       return;
     }
     detail.replaceChildren(...renderDetail(memory, revisions, { tab: state.tab, onTab: (tab) => (state.tab = tab) }));
@@ -378,8 +375,8 @@ async function showSession(session) {
     showList({
       list: $("session-list"),
       match: (card) => card.dataset.key === previous,
-      placeholder: SESSION_PLACEHOLDER,
-      title: `${SESSIONS}｜${TITLE}`,
+      placeholder: t("session.placeholder"),
+      title: t("app.titleWith", { title: t("nav.sessions") }),
       narrow,
     });
     return;
@@ -389,7 +386,7 @@ async function showSession(session) {
     const found = await getSession(session.agent_tool, session.session_id);
     if (seq !== state.detailSeq) return;
     if (!found || !found.distilled) {
-      detail.replaceChildren(renderDetailMessage("這段對話沒有沉澱紀錄。", { error: true }));
+      detail.replaceChildren(renderDetailMessage(t("session.noRecord"), { error: true }));
       return;
     }
     detail.replaceChildren(...renderSessionDetail(found));
@@ -451,6 +448,7 @@ async function loadAbout() {
   if (seq !== state.aboutSeq) return;
   renderAbout(about);
   renderAccount(about);
+  renderVersion(about);
 }
 
 // ------------------------------------------------------------------ 事件與啟動
@@ -513,6 +511,8 @@ function bindEvents() {
 }
 
 function start() {
+  // 頁面上寫死的是繁體中文，先換成目前的語言（frontendspec 第 15 節）。
+  applyStatic(document);
   hydrateIcons(document.body);
   const panels = initPanels({ onOpenSettings: loadAbout });
   initHeader({
@@ -524,6 +524,7 @@ function start() {
     onSettings: panels.openSettings,
   });
   $("kind").append(...KIND_ORDER.map((kind) => el("option", { value: kind, text: KINDS[kind].label })));
+  initSidebarResize();
   bindEvents();
   drawFilters();
   loadOverview();
@@ -532,6 +533,8 @@ function start() {
   loadAbout();
   route();
   if (!state.sessionsLoaded) loadSessionCount();
+  // 文字都換好了才顯示頁面（lang.js 在不是繁體中文時先藏起來）。
+  document.documentElement.removeAttribute("data-i18n-pending");
 }
 
 start();

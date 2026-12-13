@@ -1,16 +1,18 @@
 // 右欄：抬頭（徽章、標題、標籤膠囊、ID 與時間、資訊框）、資訊卡（含建議 prompt）、分頁（全文、來源、歷史）。
 // frontendspec 5.5；所有資料都用 textContent 或文字節點顯示。
 import { copyButton, copyText, el } from "./dom.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { AGENT_TOOLS, BASIS, FIELD_LABELS, PROMPT_KINDS, STATUS, VERIFICATION, labelOf } from "./labels.js";
 import { domainBadge, kindBadge } from "./list.js";
 import { parse, render } from "./markdown.js";
 import { formatTime, splitSentences } from "./text.js";
 
+// 分頁的名稱與字典的鍵。
 export const TABS = [
-  ["content", "全文"],
-  ["sources", "來源"],
-  ["history", "歷史"],
+  ["content", "detail.tab.content"],
+  ["sources", "detail.tab.sources"],
+  ["history", "detail.tab.history"],
 ];
 
 const fallback = (value) => ({ label: value || "", icon: "info", tone: "muted", filled: false });
@@ -29,7 +31,7 @@ function renderHead(memory) {
   const basis = BASIS[memory.basis] || fallback(memory.basis);
   const idCode = el("code", { text: memory.id });
   const idHint = el("span", { className: "copy-hint", role: "status" });
-  const idCopy = copyButton("複製 ID", { size: 14 });
+  const idCopy = copyButton(t("detail.copyId"), { size: 14 });
   idCopy.addEventListener("click", () => copyText(memory.id, { button: idCopy, selectNode: idCode, hint: idHint }));
   const main = el(
     "div",
@@ -39,11 +41,11 @@ function renderHead(memory) {
     el(
       "p",
       { className: "pills" },
-      pill("version", null, `第 ${memory.current_revision} 版`),
+      pill("version", null, t("detail.version", { n: memory.current_revision })),
       pill(status.tone, status.icon, status.label, { filled: status.filled }),
       pill(verification.tone, verification.icon, verification.label, { filled: verification.filled }),
       pill(basis.tone, basis.icon, basis.label),
-      el("span", { className: "pill pill-plain" }, icon("chart-no-axes-column", { size: 16 }), `任務使用：${memory.use_count} 次`),
+      el("span", { className: "pill pill-plain" }, icon("chart-no-axes-column", { size: 16 }), t("detail.useCount", { count: memory.use_count })),
     ),
     el(
       "p",
@@ -52,26 +54,26 @@ function renderHead(memory) {
       idCode,
       idCopy,
       idHint,
-      el("span", { "aria-hidden": "true", text: "・" }),
-      `建立 ${formatTime(memory.created_at)}`,
-      el("span", { "aria-hidden": "true", text: "・" }),
-      `更新 ${formatTime(memory.updated_at)}`,
+      el("span", { "aria-hidden": "true", text: t("sep.meta") }),
+      t("detail.created", { time: formatTime(memory.created_at) }),
+      el("span", { "aria-hidden": "true", text: t("sep.meta") }),
+      t("detail.updated", { time: formatTime(memory.updated_at) }),
     ),
   );
   // 設計圖的「來源」其實是依據，改標「依據」，避免和「來源」分頁同名（D4）。
   const meta = el(
     "dl",
-    { className: "meta-box", "aria-label": "狀態摘要" },
-    el("dt", { text: "狀態" }),
+    { className: "meta-box", "aria-label": t("detail.meta") },
+    el("dt", { text: t("detail.status") }),
     el("dd", { text: status.label }),
-    el("dt", { text: "驗證" }),
+    el("dt", { text: t("detail.verification") }),
     el("dd", { text: verification.label }),
-    el("dt", { text: "依據" }),
+    el("dt", { text: t("detail.basis") }),
     el("dd", { text: basis.label }),
-    el("dt", { text: "版本" }),
-    el("dd", { text: `第 ${memory.current_revision} 版` }),
-    el("dt", { text: "任務使用" }),
-    el("dd", { text: `${memory.use_count} 次` }),
+    el("dt", { text: t("detail.versionLabel") }),
+    el("dd", { text: t("detail.version", { n: memory.current_revision }) }),
+    el("dt", { text: t("detail.uses") }),
+    el("dd", { text: t("detail.usesValue", { count: memory.use_count }) }),
   );
   return el("div", { className: "detail-head" }, main, meta);
 }
@@ -90,18 +92,18 @@ function renderPrompt(memory) {
   const text = memory.suggested_prompt;
   if (!text) {
     if (!PROMPT_KINDS.includes(memory.kind)) return null;
-    return infoRow("建議 prompt", el("p", { className: "info-text muted", text: "還沒有建議 prompt。" }));
+    return infoRow(t("detail.prompt"), el("p", { className: "info-text muted", text: t("detail.noPrompt") }));
   }
-  const body = el("pre", { className: "prompt-text", text });
+  const body = el("pre", { className: "prompt-text data-text", text });
   const hint = el("span", { className: "copy-hint", role: "status" });
-  const button = copyButton("複製建議 prompt");
+  const button = copyButton(t("detail.copyPrompt"));
   button.addEventListener("click", () => copyText(text, { button, selectNode: body, hint }));
   const box = el("div", { className: "prompt-box", dataset: { collapsed: "true" } }, body, button);
-  const toggle = el("button", { type: "button", className: "link-button prompt-toggle", hidden: true, "aria-expanded": "false", text: "展開全部" });
+  const toggle = el("button", { type: "button", className: "link-button prompt-toggle", hidden: true, "aria-expanded": "false", text: t("detail.expand") });
   toggle.addEventListener("click", () => {
     const expand = box.dataset.collapsed === "true";
     box.dataset.collapsed = expand ? "false" : "true";
-    toggle.textContent = expand ? "收合" : "展開全部";
+    toggle.textContent = expand ? t("detail.collapse") : t("detail.expand");
     toggle.setAttribute("aria-expanded", expand ? "true" : "false");
   });
   // 放進畫面後才量得到高度；視窗寬度改變時重新判斷是否超過 4 行。
@@ -109,27 +111,27 @@ function renderPrompt(memory) {
     if (box.dataset.collapsed === "true") toggle.hidden = body.scrollHeight <= body.clientHeight + 2;
   };
   new ResizeObserver(measure).observe(body);
-  return infoRow("建議 prompt", box, el("div", { className: "prompt-actions" }, toggle, hint));
+  return infoRow(t("detail.prompt"), box, el("div", { className: "prompt-actions" }, toggle, hint));
 }
 
 function renderInfo(memory) {
-  const rows = [infoRow("摘要", el("p", { className: "info-text", text: memory.summary }))];
+  const rows = [infoRow(t("detail.summary"), el("p", { className: "info-text data-text", text: memory.summary }))];
   const sentences = splitSentences(memory.applies_when);
   if (sentences.length) {
-    rows.push(infoRow("適用情境", el("ul", { className: "info-bullets" }, sentences.map((sentence) => el("li", { text: sentence })))));
+    rows.push(infoRow(t("detail.appliesWhen"), el("ul", { className: "info-bullets" }, sentences.map((sentence) => el("li", { text: sentence })))));
   }
   if (memory.keywords && memory.keywords.length) {
-    rows.push(infoRow("關鍵字", el("div", { className: "keywords" }, memory.keywords.map((word) => el("span", { className: "keyword", text: word })))));
+    rows.push(infoRow(t("detail.keywords"), el("div", { className: "keywords" }, memory.keywords.map((word) => el("span", { className: "keyword", text: word })))));
   }
   const prompt = renderPrompt(memory);
   if (prompt) rows.push(prompt);
-  return el("section", { className: "info-card", "aria-label": "摘要與適用情境" }, rows);
+  return el("section", { className: "info-card", "aria-label": t("detail.info") }, rows);
 }
 
 function memoryLinks(ids) {
   const out = [];
   ids.forEach((id, index) => {
-    if (index > 0) out.push("、");
+    if (index > 0) out.push(t("sep.list"));
     out.push(el("a", { className: "ref", href: `#${encodeURIComponent(id)}`, text: id }));
   });
   return out;
@@ -139,7 +141,7 @@ function renderSources(memory) {
   const sources = memory.sources || [];
   const parts = [];
   if (!sources.length) {
-    parts.push(el("p", { className: "muted", text: "這一版沒有記錄來源。" }));
+    parts.push(el("p", { className: "muted", text: t("detail.noSources") }));
   } else {
     parts.push(
       el(
@@ -158,7 +160,7 @@ function renderSources(memory) {
                 source.locator,
               ]
                 .filter(Boolean)
-                .join("｜"),
+                .join(t("sep.source")),
             }),
           ),
         ),
@@ -171,12 +173,12 @@ function renderSources(memory) {
   const merged = incoming.filter((relation) => relation.type === "derived_from").map((relation) => relation.from);
   if (derived.length || merged.length) {
     parts.push(
-      el("h3", { className: "panel-heading", text: "相關成果" }),
+      el("h3", { className: "panel-heading", text: t("detail.related") }),
       el(
         "div",
         { className: "relations" },
-        derived.length ? el("p", null, "整併自：", memoryLinks(derived)) : null,
-        merged.length ? el("p", null, "已整併進：", memoryLinks(merged)) : null,
+        derived.length ? el("p", null, t("detail.mergedFrom"), memoryLinks(derived)) : null,
+        merged.length ? el("p", null, t("detail.mergedInto"), memoryLinks(merged)) : null,
       ),
     );
   }
@@ -185,7 +187,7 @@ function renderSources(memory) {
 
 function renderHistory(revisions) {
   const items = [...((revisions && revisions.items) || [])].reverse();
-  if (!items.length) return el("p", { className: "muted", text: "沒有版本紀錄。" });
+  if (!items.length) return el("p", { className: "muted", text: t("detail.noHistory") });
   return el(
     "ol",
     { className: "timeline" },
@@ -197,12 +199,12 @@ function renderHistory(revisions) {
         el(
           "div",
           { className: "rev-head" },
-          el("span", { className: "pill", dataset: { tone: "version" }, text: `第 ${item.revision} 版` }),
+          el("span", { className: "pill", dataset: { tone: "version" }, text: t("detail.version", { n: item.revision }) }),
           el("span", { text: formatTime(item.created_at) }),
           el("span", { text: labelOf(STATUS, item.status) }),
         ),
-        el("p", { className: "rev-reason", text: item.change_reason || "（沒有記錄原因）" }),
-        changed.length ? el("p", { className: "rev-fields", text: `改了：${changed.join("、")}` }) : null,
+        el("p", { className: item.change_reason ? "rev-reason data-text" : "rev-reason", text: item.change_reason || t("detail.noReason") }),
+        changed.length ? el("p", { className: "rev-fields", text: t("detail.changed", { fields: changed.join(t("sep.list")) }) }) : null,
       );
     }),
   );
@@ -212,7 +214,7 @@ function renderHistory(revisions) {
 function renderTabs(memory, revisions, current, onTab) {
   const panel = el("div", { className: "tab-panel", id: "tab-panel", role: "tabpanel", tabindex: "0" });
   const buttons = TABS.map(([name, label]) =>
-    el("button", { type: "button", role: "tab", className: "tab", id: `tab-${name}`, "aria-controls": "tab-panel", dataset: { tab: name }, text: label }),
+    el("button", { type: "button", role: "tab", className: "tab", id: `tab-${name}`, "aria-controls": "tab-panel", dataset: { tab: name }, text: t(label) }),
   );
   const show = (name, focus) => {
     for (const button of buttons) {
@@ -227,7 +229,7 @@ function renderTabs(memory, revisions, current, onTab) {
     else panel.replaceChildren(el("div", { className: "md" }, render(parse(memory.content_md))));
     onTab(name);
   };
-  const list = el("div", { className: "tabs", role: "tablist", "aria-label": "成果內容" }, buttons);
+  const list = el("div", { className: "tabs", role: "tablist", "aria-label": t("detail.pane") }, buttons);
   list.addEventListener("click", (event) => {
     const button = event.target.closest("[role=tab]");
     if (button) show(button.dataset.tab, false);

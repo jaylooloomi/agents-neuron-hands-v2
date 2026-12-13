@@ -1,6 +1,7 @@
-// 文字處理：時間格式、適用情境切句、快捷鍵標示、同步狀態說明、已沉澱的對話（網址、狀態與 prompt）。
-// 純函式，不碰 DOM；Node 測試直接載入（tests/web/text.test.mjs）。
-import { SESSION_STATUS, SESSION_VIA, SYNC_ERRORS, SYNC_STATES } from "./labels.js";
+// 文字處理：時間格式、適用情境切句、快捷鍵標示、同步狀態說明、已沉澱的對話（網址、狀態與 prompt）、API 的錯誤。
+// 純函式，不碰 DOM；Node 測試直接載入（tests/web/text.test.mjs）。介面文字都來自 messages.js（0.3.4，E65）。
+import { hasText, language, t } from "./i18n.js";
+import { labelOf, SESSION_STATUS, SESSION_VIA, SYNC_ERRORS, SYNC_STATES } from "./labels.js";
 
 const pad = (value) => String(value).padStart(2, "0");
 
@@ -70,7 +71,7 @@ export function describeSync(sync) {
   const result = view(API_STATES.has(sync.state) ? sync.state : "unknown");
   // 推送到 GitHub 時才加上 GitHub（frontendspec 13.2）；推送關閉時資料只提交到本機的資料專案。
   if (sync.remote_host === "github.com" && sync.push_enabled !== false && result.key !== "unknown") {
-    result.label = `GitHub ${result.label}`;
+    result.label = t("sync.github", { label: result.label });
     if (result.key === "synced") {
       result.icon = "github";
       result.tone = "plain";
@@ -78,12 +79,12 @@ export function describeSync(sync) {
     }
   }
   const parts = [];
-  if (sync.last_push_ok_at) parts.push(`最後一次推送：${formatTime(sync.last_push_ok_at)}`);
-  if (sync.push_enabled === false) parts.push("推送已關閉：只提交到本機的資料專案");
+  if (sync.last_push_ok_at) parts.push(t("sync.lastPush", { time: formatTime(sync.last_push_ok_at) }));
+  if (sync.push_enabled === false) parts.push(t("sync.pushOff"));
   if (sync.last_error_code && result.key !== "synced") {
-    parts.push(`原因：${SYNC_ERRORS[sync.last_error_code] || sync.last_error_code}`);
+    parts.push(t("sync.reason", { reason: labelOf(SYNC_ERRORS, sync.last_error_code) }));
   }
-  result.detail = parts.join("；");
+  result.detail = parts.join(t("sep.clause"));
   return result;
 }
 
@@ -112,10 +113,10 @@ export function describeStorage(storage) {
   const ratio = Math.min(1, Math.max(0, (total - free) / total));
   const percent = Math.round(ratio * 100);
   return {
-    label: `${formatBytes(home)} · 可用 ${formatBytes(free)}`,
+    label: t("storage.label", { home: formatBytes(home), free: formatBytes(free) }),
     ratio,
     percent,
-    detail: `hands 的工作目錄 ${formatBytes(home)}（不含執行環境）；所在磁碟可用 ${formatBytes(free)}，已用 ${percent}%`,
+    detail: t("storage.detail", { home: formatBytes(home), free: formatBytes(free), percent }),
   };
 }
 
@@ -142,8 +143,8 @@ export function describeAccount(dataRepo) {
 // 左下角的深淺色按鈕：顯示切換後的模式（frontendspec 13.3）。
 export function themeToggleView(resolved) {
   return resolved === "dark"
-    ? { icon: "sun", label: "淺色", action: "切換成淺色", next: "light" }
-    : { icon: "moon", label: "深色", action: "切換成深色", next: "dark" };
+    ? { icon: "sun", label: t("theme.light"), action: t("theme.toLight"), next: "light" }
+    : { icon: "moon", label: t("theme.dark"), action: t("theme.toDark"), next: "dark" };
 }
 
 // ------------------------------------------------------------------ 已沉澱的對話（frontendspec 第 14 節）
@@ -183,21 +184,21 @@ export function sessionLabel(session) {
   const title = String(session?.title ?? "").trim();
   if (title) return title;
   const id = String(session?.session_id ?? "");
-  return id ? `session ${id.slice(0, 8)}` : "（沒有標題）";
+  return id ? `session ${id.slice(0, 8)}` : t("session.untitled");
 }
 
 export function describeSessionStatus(session) {
   const key = SESSION_STATUS[session?.status] ? session.status : "unknown";
   const entry = SESSION_STATUS[key];
   const count = Number(session?.new_messages);
-  const label = key === "new_messages" && Number.isFinite(count) && count > 0 ? `有 ${count} 則新訊息` : entry.label;
+  const label = key === "new_messages" && Number.isFinite(count) && count > 0 ? t("session.newCount", { count }) : entry.label;
   return { key, label, icon: entry.icon, tone: entry.tone, filled: Boolean(entry.filled) };
 }
 
 // 沉澱的方式；批次沉澱附上工作標題（short 時不附）。
 export function describeVia(session, { short = false } = {}) {
-  const label = SESSION_VIA[session?.via] || String(session?.via ?? "");
-  const job = !short && session?.via === "batch" && session.job && session.job.title ? `（${session.job.title}）` : "";
+  const label = labelOf(SESSION_VIA, session?.via);
+  const job = !short && session?.via === "batch" && session.job && session.job.title ? t("paren", { text: session.job.title }) : "";
   return label + job;
 }
 
@@ -205,11 +206,11 @@ export function describeVia(session, { short = false } = {}) {
 export function describeResult(result) {
   if (!result || typeof result !== "object") return "";
   const parts = [];
-  if (Number.isFinite(result.created)) parts.push(`新增 ${result.created}`);
-  if (Number.isFinite(result.updated)) parts.push(`更新 ${result.updated}`);
-  if (result.skipped) parts.push(`略過 ${result.skipped}`);
-  if (result.conflicts) parts.push(`未解衝突 ${result.conflicts}`);
-  return parts.join("、");
+  if (Number.isFinite(result.created)) parts.push(t("result.created", { count: result.created }));
+  if (Number.isFinite(result.updated)) parts.push(t("result.updated", { count: result.updated }));
+  if (result.skipped) parts.push(t("result.skipped", { count: result.skipped }));
+  if (result.conflicts) parts.push(t("result.conflicts", { count: result.conflicts }));
+  return parts.join(t("sep.list"));
 }
 
 // 詳情的狀態說明。
@@ -219,24 +220,35 @@ export function sessionNote(session) {
   const status = describeSessionStatus(session).key;
   if (status === "new_messages") {
     const count = Number(session.new_messages);
-    const what = Number.isFinite(count) && count > 0 ? ` ${count} 則新訊息` : "新訊息";
-    const last = session.last_message_at ? `（最後一則在 ${formatTime(session.last_message_at)}）` : "";
-    if (session.via === "source") {
-      return `上次沉澱之後有${what}${last}。這段對話沒有處理紀錄，不確定上次讀到哪裡；可以複製下面的 prompt 重新沉澱整段對話，已保存的內容會在比對時略過。`;
-    }
-    return `上次沉澱之後有${what}${last}。可以複製下面的 prompt，只沉澱新的部分。`;
+    const last = session.last_message_at ? t("session.note.last", { time: formatTime(session.last_message_at) }) : "";
+    const first = Number.isFinite(count) && count > 0 ? t("session.note.newCount", { count, last }) : t("session.note.newSome", { last });
+    const second = t(session.via === "source" ? "session.note.sourceAdvice" : "session.note.batchAdvice");
+    return t("session.note.join", { first, second });
   }
-  if (status === "no_new") return "上次沉澱之後沒有新訊息，不需要重新沉澱。";
-  if (status === "file_missing") return "找不到這段對話的紀錄檔（Claude Code 可能已刪除），無法重新沉澱；已保存的成果不受影響。";
-  if (session?.agent_tool && session.agent_tool !== "claude-code") return "不是 Claude Code 的對話，無法判斷有沒有新訊息。";
-  return "無法判斷有沒有新訊息：session ID 不是一般的格式，或紀錄檔讀不了。";
+  if (status === "no_new") return t("session.note.noNew");
+  if (status === "file_missing") return t("session.note.fileMissing");
+  if (session?.agent_tool && session.agent_tool !== "claude-code") return t("session.note.otherTool");
+  return t("session.note.unknown");
 }
 
 // 有新訊息時給一段可以複製的 prompt：交給 hands 批次沉澱，只處理上次沉澱之後的新內容；
-// 依成果來源推定的對話改成整段重新沉澱。其他狀態回傳 null。
+// 依成果來源推定的對話改成整段重新沉澱。其他狀態回傳 null。prompt 跟著介面語言（設計 6.6）。
 export function sessionPrompt(session) {
   if (!session || describeSessionStatus(session).key !== "new_messages" || !session.session_id) return null;
   const title = String(session.title ?? "").trim();
-  const what = session.via === "source" ? "重新批次沉澱這個 session 的整段對話" : "批次沉澱這個 session 上次沉澱之後的新內容";
-  return `用 hands ${what}：${session.session_id}${title ? `（${title}）` : ""}`;
+  const key = session.via === "source" ? "session.prompt.source" : "session.prompt.batch";
+  return t(key, { id: session.session_id, title: title ? t("paren", { text: title }) : "" });
+}
+
+// ------------------------------------------------------------------ API 的錯誤（0.3.4，設計 6.5）
+
+// error 是 { code, message, status }；null 表示連不上服務。繁體中文照舊顯示服務的訊息（比較具體），
+// 其他語言依 code 對應，不認得的代碼附上代碼與 HTTP 狀態。
+export function apiErrorMessage(error) {
+  if (!error) return t("error.offline");
+  const { code, message, status } = error;
+  if (language() === "zh-Hant" && message) return message;
+  if (code && hasText(`error.code.${code}`)) return t(`error.code.${code}`);
+  if (code) return t("error.unknown", { code, status });
+  return t("error.http", { status });
 }

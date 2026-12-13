@@ -1,6 +1,8 @@
-// 左下角（介面語言、深淺色、設定、說明、本機儲存）與設定、說明視窗（frontendspec 13.3–13.5）。
-// 深淺色的選擇由 theme.js（<head> 裡的一般 script）放在 window.handsTheme，這裡只讀寫它；只能看，不呼叫任何寫入。
+// 左下角（介面語言、深淺色、設定、說明、本機儲存）與設定、說明視窗（frontendspec 13.3–13.5、第 15 節）。
+// 深淺色的選擇由 theme.js（<head> 裡的一般 script）放在 window.handsTheme，介面語言由 lang.js 放在 window.handsLang，
+// 這裡只讀寫它們；只能看，不呼叫任何寫入。
 import { el } from "./dom.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 import { describeAccount, describeStorage, formatBytes, themeToggleView } from "./text.js";
 
@@ -41,6 +43,41 @@ function openDialog(dialog) {
   if (!dialog.open) dialog.showModal();
 }
 
+// 介面語言：兩個選單都顯示目前的語言；改了就交給 lang.js 的 switchTo：記住選擇、重新載入這一頁（網址的 # 不變，選取還在）。
+// 從設定視窗改的，載入後再打開設定視窗。lang.js 沒有載入時選單停用。
+const REOPEN = "hands.reopen";
+
+function session(action) {
+  try {
+    return action(window.sessionStorage);
+  } catch (error) {
+    return null;
+  }
+}
+
+function initLanguage(openSettings) {
+  const lang = window.handsLang;
+  for (const id of ["ui-lang", "settings-lang"]) {
+    const select = $(id);
+    if (!lang) {
+      select.disabled = true;
+      continue;
+    }
+    select.value = lang.resolved();
+    select.addEventListener("change", () => {
+      if (select.value === lang.resolved()) return;
+      if (id === "settings-lang") session((storage) => storage.setItem(REOPEN, "settings"));
+      lang.switchTo(select.value);
+    });
+  }
+  const reopen = session((storage) => {
+    const value = storage.getItem(REOPEN);
+    storage.removeItem(REOPEN);
+    return value;
+  });
+  if (reopen === "settings") openSettings();
+}
+
 export function initPanels({ onOpenSettings }) {
   const settings = $("settings-dialog");
   const help = $("help-dialog");
@@ -63,24 +100,25 @@ export function initPanels({ onOpenSettings }) {
   };
   $("settings-side").addEventListener("click", openSettings);
   $("help-side").addEventListener("click", () => openDialog(help));
+  initLanguage(openSettings);
   return { openSettings };
 }
 
 function renderStorage(about) {
   const view = describeStorage(about ? about.storage : null);
   const meter = $("storage-meter");
-  $("storage-value").textContent = view ? view.label : "無法取得";
-  $("storage-tip").textContent = view ? view.detail : "無法取得工作目錄與磁碟的容量。";
+  $("storage-value").textContent = view ? view.label : t("storage.unavailable");
+  $("storage-tip").textContent = view ? view.detail : t("storage.unavailableTip");
   meter.value = view ? view.ratio : 0;
   meter.hidden = !view;
-  if (view) meter.setAttribute("aria-valuetext", `磁碟已用 ${view.percent}%`);
+  if (view) meter.setAttribute("aria-valuetext", t("storage.meterText", { percent: view.percent }));
 }
 
 function remoteText(dataRepo) {
   const account = describeAccount(dataRepo);
-  if (account.kind === "none") return "沒有設定資料專案";
-  if (account.kind === "no-remote") return "沒有設定遠端";
-  if (account.kind === "local") return `這台電腦上的 ${account.name || "遠端"}`;
+  if (account.kind === "none") return t("about.noDataRepo");
+  if (account.kind === "no-remote") return t("about.noRemote");
+  if (account.kind === "local") return t("about.localRemote", { name: account.name || t("about.remote") });
   return [account.host, account.owner, account.name].filter(Boolean).join("/");
 }
 
@@ -88,15 +126,24 @@ function aboutRows(about) {
   const repo = about.data_repo;
   const storage = describeStorage(about.storage);
   return [
-    ["工具版本", about.version],
-    ["資料版本", about.data_version],
-    ["服務網址", window.location.origin],
-    ["工作目錄", about.home || "無法取得"],
-    ["資料專案", repo ? repo.path : "沒有設定"],
-    ["遠端", remoteText(repo)],
-    ["分支", repo ? repo.branch : ""],
-    ["快照提交者", repo && repo.commit_name ? repo.commit_name : ""],
-    ["本機儲存", storage ? `${formatBytes(about.storage.home_bytes)}（不含執行環境）；磁碟可用 ${formatBytes(about.storage.disk_free_bytes)}，已用 ${storage.percent}%` : "無法取得"],
+    [t("about.version"), about.version],
+    [t("about.dataVersion"), about.data_version],
+    [t("about.url"), window.location.origin],
+    [t("about.home"), about.home || t("storage.unavailable")],
+    [t("about.dataRepo"), repo ? repo.path : t("about.notSet")],
+    [t("about.remote"), remoteText(repo)],
+    [t("about.branch"), repo ? repo.branch : ""],
+    [t("about.committer"), repo && repo.commit_name ? repo.commit_name : ""],
+    [
+      t("storage.title"),
+      storage
+        ? t("about.storageValue", {
+            home: formatBytes(about.storage.home_bytes),
+            free: formatBytes(about.storage.disk_free_bytes),
+            percent: storage.percent,
+          })
+        : t("storage.unavailable"),
+    ],
   ].filter(([, value]) => value !== "" && value !== null && value !== undefined);
 }
 
@@ -105,7 +152,7 @@ export function renderAbout(about) {
   renderStorage(about);
   const list = $("about-list");
   if (!about) {
-    list.replaceChildren(el("div", { className: "about-row" }, el("dt", { text: "狀態" }), el("dd", { text: "無法取得：hands 服務沒有回應。" })));
+    list.replaceChildren(el("div", { className: "about-row" }, el("dt", { text: t("detail.status") }), el("dd", { text: t("about.noService") })));
     return;
   }
   list.replaceChildren(

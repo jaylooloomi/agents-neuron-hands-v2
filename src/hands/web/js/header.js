@@ -1,5 +1,6 @@
 // 頂部：logo、快捷鍵提示、同步狀態、設定與帳號（frontendspec 5.2、13.2）。
 import { el, fill } from "./dom.js";
+import { t } from "./i18n.js";
 import { icon, logo } from "./icons.js";
 import { describeAccount, describeSync, shortcutLabel } from "./text.js";
 
@@ -25,6 +26,41 @@ export function initHeader({ onShortcut, onSettings }) {
     if (!$("account-menu").hidden && !$("account").contains(event.target)) closeAccountMenu();
   });
   renderAccount(undefined);
+  // 視窗寬度改變時重新檢查頂部放不放得下（第一次 observe 也會呼叫一次）。
+  new ResizeObserver(fitTopbar).observe(document.querySelector(".topbar"));
+}
+
+// 頂部放不下時（語言的文字比較長，或同步狀態的文字比較長），同步狀態只留圖示，和窄畫面一樣；
+// 狀態文字改放在提示框的第一行（0.3.4）。先拿掉 data-compact 量一次，放不下才加回去。
+// 工具版本（0.3.4）：名稱旁顯示 GET /v1/about 的版本，滑鼠移上去說明是工具版本；讀不到時不顯示。
+export function renderVersion(about) {
+  const box = $("brand-version");
+  const version = about && about.version ? String(about.version) : "";
+  box.textContent = version;
+  box.hidden = !version;
+  if (version) box.title = t("top.version", { version });
+  else box.removeAttribute("title");
+  fitTopbar();
+}
+
+export function fitTopbar() {
+  const bar = document.querySelector(".topbar");
+  delete bar.dataset.compact;
+  const label = bar.querySelector(".sync-label");
+  if (!label) return;
+  if (getComputedStyle(label).display === "none" || overflows(bar)) bar.dataset.compact = "true";
+}
+
+function overflows(bar) {
+  const box = bar.getBoundingClientRect();
+  const style = getComputedStyle(bar);
+  const right = box.right - parseFloat(style.paddingRight);
+  const left = box.left + parseFloat(style.paddingLeft);
+  return [...bar.children].some((child) => {
+    const rect = child.getBoundingClientRect();
+    if (!rect.width) return false;
+    return rect.top < box.top - 0.5 || rect.bottom > box.bottom + 0.5 || rect.left < left - 0.5 || rect.right > right + 0.5;
+  });
 }
 
 let shown = "";
@@ -35,13 +71,21 @@ export function renderSync(view) {
   shown = key;
   const box = $("sync");
   box.dataset.tone = view.tone;
-  box.setAttribute("aria-label", view.detail ? `${view.label}。${view.detail}` : view.label);
+  box.dataset.detail = view.detail ? "yes" : "no";
+  box.setAttribute("aria-label", view.detail ? t("sync.aria", { label: view.label, detail: view.detail }) : view.label);
+  // 提示框的狀態文字（tip-label）只在同步狀態只剩圖示時顯示；沒有詳情時，提示框也只在那時才出現（app.css）。
   fill(
     box,
     icon(view.icon, { size: 20, filled: view.filled, className: view.spin ? "spin" : "" }),
     el("span", { className: "sync-label", text: view.label }),
-    view.detail ? el("span", { className: "tip", role: "tooltip", text: view.detail }) : null,
+    el(
+      "span",
+      { className: "tip", role: "tooltip" },
+      el("span", { className: "tip-label", text: view.label }),
+      view.detail ? el("span", { text: view.detail }) : null,
+    ),
   );
+  fitTopbar();
 }
 
 // 載入時、頁面在前景時每 60 秒、切回這個分頁時各讀一次。
@@ -89,10 +133,11 @@ function avatar(account, size) {
   return node;
 }
 
+// 帳號面板的標題與說明（字典的鍵）。
 const HEADS = {
-  local: ["本機遠端", "資料專案的遠端在這台電腦上"],
-  "no-remote": ["沒有遠端", "資料專案沒有設定 origin，快照只提交到這台電腦"],
-  none: ["沒有資料專案", "沒有設定資料專案，成果只存在這台電腦"],
+  local: ["account.local", "account.localNote"],
+  "no-remote": ["account.noRemote", "account.noRemoteNote"],
+  none: ["account.none", "account.noneNote"],
 };
 
 // GET /v1/about 的結果 → 頭像與帳號面板。undefined 是還在讀取，null 是讀取失敗。
@@ -103,13 +148,13 @@ export function renderAccount(about) {
   slot.replaceChildren(...avatar(account, "small").childNodes);
   let title;
   let subtitle;
-  if (about === undefined) [title, subtitle] = ["讀取中…", ""];
-  else if (about === null) [title, subtitle] = ["無法取得帳號資訊", "hands 服務沒有回應"];
-  else if (account.kind === "remote") [title, subtitle] = [account.owner || account.host, `${account.host} 的帳號`];
-  else [title, subtitle] = HEADS[account.kind];
+  if (about === undefined) [title, subtitle] = [t("app.loading"), ""];
+  else if (about === null) [title, subtitle] = [t("account.unavailable"), t("account.noService")];
+  else if (account.kind === "remote") [title, subtitle] = [account.owner || account.host, t("account.on", { host: account.host })];
+  else [title, subtitle] = HEADS[account.kind].map((key) => t(key));
   const rows = [];
-  if (about && account.name) rows.push(["資料專案", account.name]);
-  if (about && account.commitName) rows.push(["快照提交者", account.commitName]);
+  if (about && account.name) rows.push([t("about.dataRepo"), account.name]);
+  if (about && account.commitName) rows.push([t("about.committer"), account.commitName]);
   fill(
     $("account-menu"),
     el(
@@ -125,6 +170,6 @@ export function renderAccount(about) {
           rows.map(([label, value]) => el("div", { className: "account-row" }, el("dt", { text: label }), el("dd", { text: value }))),
         )
       : null,
-    el("p", { className: "account-note", text: "hands 沒有登入；這裡顯示資料專案同步到哪裡。" }),
+    el("p", { className: "account-note", text: t("account.note") }),
   );
 }

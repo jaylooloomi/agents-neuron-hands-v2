@@ -33,6 +33,7 @@
 | [2026-12-13-update-0.3.2.md](2026-12-13-update-0.3.2.md) | 正式環境更新到 0.3.2：依 hands-install 的步驟 pull 並重跑安裝；服務、工作庫、同步、新的 API（`remote_host`、`v1/about`）、網頁檔與網頁畫面的查核 |
 | [2026-12-13-distilled-sessions.md](2026-12-13-distilled-sessions.md) | 已沉澱的對話（0.3.3）：示意資料（12 段虛構的對話，涵蓋四種狀態）、自動測試、瀏覽器實測、驗收時發現並修正的問題，以及名稱改成 Neuron Hands 之後 18 種寬度的頂部；PR #17 自動審查的兩項與修正；skills 的改動未經宿主驗證 |
 | [2026-12-13-update-0.3.3.md](2026-12-13-update-0.3.3.md) | 正式環境更新到 0.3.3：依 hands-install 的步驟 pull 並重跑安裝；服務、skills、工作庫、同步、`v1/sessions`、網頁檔與網頁畫面的查核；審查後的改動在示意資料上的畫面 |
+| [2026-12-13-ui-language.md](2026-12-13-ui-language.md) | 介面語言（0.3.4）：自動測試、語言的決定與切換、字型與換行、四種語言的版面量測（整頁、頂部每 10px、側欄、資訊卡）、開發中加的側欄拖拉、版本號與已沉澱的對話的位置，以及未驗證的項目 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 

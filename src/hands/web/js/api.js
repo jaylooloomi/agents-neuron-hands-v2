@@ -1,6 +1,7 @@
-// 呼叫 hands 的 v1 讀取 API，錯誤轉成中文訊息。
+// 呼叫 hands 的 v1 讀取 API，錯誤轉成目前語言的訊息（text.js 的 apiErrorMessage）。
 // 畫面只讀：唯一的 POST 是讀全文，而且用維護讀取（maintenance），不計任務使用次數。
 import { UNASSIGNED } from "./labels.js";
+import { apiErrorMessage } from "./text.js";
 
 export const PAGE_SIZE = 50;
 
@@ -9,7 +10,7 @@ export async function api(path, options) {
   try {
     response = await fetch(path, options);
   } catch (error) {
-    throw new Error("hands 服務沒有在執行：請執行 hands ui，再重新整理這一頁。");
+    throw new Error(apiErrorMessage(null));
   }
   let body = null;
   try {
@@ -18,8 +19,8 @@ export async function api(path, options) {
     body = null;
   }
   if (!response.ok || !body || body.ok !== true) {
-    const message = body && body.error && body.error.message;
-    throw new Error(message || `hands 服務回應錯誤（HTTP ${response.status}）。`);
+    const error = (body && body.error) || {};
+    throw new Error(apiErrorMessage({ code: error.code, message: error.message, status: response.status }));
   }
   return body;
 }

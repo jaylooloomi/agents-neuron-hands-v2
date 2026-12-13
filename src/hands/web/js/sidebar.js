@@ -1,7 +1,8 @@
-// 左側欄：成果庫、依類型與依領域瀏覽（frontendspec 5.3），以及沉澱紀錄（第 14 節）。數字來自 overview，不隨搜尋改變。
+// 左側欄：成果庫、已沉澱的對話（第 14 節；0.3.4 起在成果庫下面），以及依類型與依領域瀏覽（frontendspec 5.3）。數字來自 overview，不隨搜尋改變。
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
-import { DOMAIN_FALLBACK_ICON, DOMAIN_ICONS, KIND_ORDER, KINDS, UNASSIGNED, UNASSIGNED_ICON, UNASSIGNED_LABEL } from "./labels.js";
+import { t } from "./i18n.js";
+import { DOMAIN_FALLBACK_ICON, DOMAIN_ICONS, domainLabel, KIND_ORDER, KINDS, UNASSIGNED, UNASSIGNED_ICON, unassignedLabel } from "./labels.js";
 
 // 側欄與領域下拉共用的領域清單：啟用中的領域都列；停用的領域與「未指定」只在有成果（或正被選取）時列出。
 export function domainOptions(overview, selected = "") {
@@ -9,16 +10,16 @@ export function domainOptions(overview, selected = "") {
   for (const domain of (overview && overview.by_domain) || []) {
     if (domain.code === null) {
       if (domain.count > 0 || selected === UNASSIGNED) {
-        options.push({ value: UNASSIGNED, label: UNASSIGNED_LABEL, icon: UNASSIGNED_ICON, count: domain.count });
+        options.push({ value: UNASSIGNED, label: unassignedLabel(), icon: UNASSIGNED_ICON, count: domain.count });
       }
       continue;
     }
     const disabled = Boolean(domain.status) && domain.status !== "active";
     if (disabled && !domain.count && selected !== domain.code) continue;
-    const name = domain.name || domain.code;
+    const name = domainLabel(domain);
     options.push({
       value: domain.code,
-      label: disabled ? `${name}（已停用）` : name,
+      label: disabled ? t("domain.disabled", { name }) : name,
       icon: DOMAIN_ICONS[domain.code] || DOMAIN_FALLBACK_ICON,
       count: domain.count,
     });
@@ -34,7 +35,7 @@ function navItem({ iconName, label, count, current, kind, onClick }) {
       "button",
       { type: "button", className: "nav-item", "aria-current": current ? "true" : null, dataset: kind ? { kind } : undefined, onClick },
       icon(iconName, { size: 22, className: "nav-icon" }),
-      el("span", { className: "nav-label", text: label }),
+      el("span", { className: "nav-label", title: label, text: label }),
       count === null || count === undefined ? null : el("span", { className: "nav-count", text: count }),
     ),
   );
@@ -71,11 +72,63 @@ export function renderSidebar({ overview, state, onKind, onDomain }) {
   );
 }
 
-// 「沉澱紀錄」一組只有一項「已沉澱的對話」；數字是處理過的對話數（counts.all），還沒讀到時不顯示。
+// 「已沉澱的對話」在「成果庫」下面（0.3.4，使用者要求：原本在側欄最下面，容易漏看）；
+// 清單的名稱是「沉澱紀錄」（aria-label）。數字是處理過的對話數（counts.all），還沒讀到時不顯示。
 export function renderSessionsNav({ count, current, onClick }) {
   document
     .getElementById("nav-sessions")
-    .replaceChildren(navItem({ iconName: "clock", label: "已沉澱的對話", count, current, onClick }));
+    .replaceChildren(navItem({ iconName: "clock", label: t("nav.sessions"), count, current, onClick }));
+}
+
+// 側欄寬度（0.3.4，frontendspec 15.5）：拖拉側欄右邊的線調整；按兩下回到預設寬度；聚焦時用左右鍵
+// （按住 Shift 一次 40px）、Home（最窄，也就是預設寬度）、End（最寬）。寬度由 layout.js 套用並記住（window.handsLayout），只用在寬版的三欄；
+// 抽屜沒有這條線（app.css）。
+const RESIZE_STEP = 10;
+const RESIZE_BIG_STEP = 40;
+
+export function initSidebarResize() {
+  const layout = window.handsLayout;
+  const handle = document.getElementById("sidebar-resizer");
+  if (!layout) {
+    handle.hidden = true;
+    return;
+  }
+  handle.setAttribute("aria-valuemin", String(layout.min));
+  handle.setAttribute("aria-valuemax", String(layout.max));
+  const show = () => handle.setAttribute("aria-valuenow", String(layout.width()));
+  document.addEventListener("hands:layout", show);
+  show();
+
+  let drag = null;
+  const stop = () => {
+    if (!drag) return;
+    drag = null;
+    delete handle.dataset.dragging;
+    delete document.documentElement.dataset.resizing;
+    layout.set(layout.width());
+  };
+  handle.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    drag = { x: event.clientX, width: layout.width() };
+    handle.setPointerCapture(event.pointerId);
+    handle.dataset.dragging = "true";
+    document.documentElement.dataset.resizing = "true";
+  });
+  handle.addEventListener("pointermove", (event) => {
+    if (drag) layout.set(drag.width + event.clientX - drag.x, { save: false });
+  });
+  handle.addEventListener("pointerup", stop);
+  handle.addEventListener("pointercancel", stop);
+  handle.addEventListener("lostpointercapture", stop);
+  handle.addEventListener("dblclick", () => layout.reset());
+  handle.addEventListener("keydown", (event) => {
+    const step = event.shiftKey ? RESIZE_BIG_STEP : RESIZE_STEP;
+    const targets = { ArrowLeft: layout.width() - step, ArrowRight: layout.width() + step, Home: layout.min, End: layout.max };
+    if (!Object.hasOwn(targets, event.key)) return;
+    event.preventDefault();
+    layout.set(targets[event.key]);
+  });
 }
 
 const REVEAL_MARGIN = 12;

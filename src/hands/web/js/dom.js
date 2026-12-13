@@ -1,5 +1,6 @@
 // 建立元素的小工具。資料一律用 textContent 或文字節點顯示，不把資料當 HTML 解析；
 // 不接受 style 屬性（CSP 是 style-src 'self'，動態樣式只用 class）。
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 
 // 子節點裡的 null、undefined、false 是「這裡不放東西」，一律略過。
@@ -54,14 +55,15 @@ export async function copyText(text, { button = null, selectNode = null, hint = 
       selection.removeAllRanges();
       selection.addRange(range);
     }
-    if (hint) hint.textContent = "請按 Ctrl+C 複製";
+    if (hint) hint.textContent = t("copy.manual");
     return false;
   }
-  if (hint) hint.textContent = "已複製";
+  const done = t("copy.done");
+  if (hint) hint.textContent = done;
   if (button) {
     button.dataset.copied = "true";
-    button.setAttribute("aria-label", "已複製");
-    button.title = "已複製";
+    button.setAttribute("aria-label", done);
+    button.title = done;
   }
   window.clearTimeout(resetTimers.get(button || hint));
   resetTimers.set(
@@ -69,10 +71,10 @@ export async function copyText(text, { button = null, selectNode = null, hint = 
     window.setTimeout(() => {
       if (button) {
         delete button.dataset.copied;
-        button.setAttribute("aria-label", button.dataset.label || "複製");
-        button.title = button.dataset.label || "複製";
+        button.setAttribute("aria-label", button.dataset.label || t("copy.copy"));
+        button.title = button.dataset.label || t("copy.copy");
       }
-      if (hint && hint.textContent === "已複製") hint.textContent = "";
+      if (hint && hint.textContent === done) hint.textContent = "";
     }, 2000),
   );
   return true;

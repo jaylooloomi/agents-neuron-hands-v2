@@ -1,7 +1,8 @@
 // 中欄：結果數、四色的類型數字、卡片（frontendspec 5.4）。
 import { el } from "./dom.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
-import { KIND_ORDER, KINDS, UNASSIGNED_LABEL } from "./labels.js";
+import { domainLabel, KIND_ORDER, KINDS } from "./labels.js";
 
 export function kindBadge(kind) {
   const info = KINDS[kind] || { label: kind, icon: "tag" };
@@ -9,8 +10,7 @@ export function kindBadge(kind) {
 }
 
 export function domainBadge(domain) {
-  if (!domain) return el("span", { className: "badge badge-domain badge-unassigned", text: UNASSIGNED_LABEL });
-  return el("span", { className: "badge badge-domain", text: domain.name || domain.code });
+  return el("span", { className: domain ? "badge badge-domain" : "badge badge-domain badge-unassigned", text: domainLabel(domain) });
 }
 
 export function renderCount(text) {
@@ -34,7 +34,7 @@ export function renderKindCounts(counts, selectedKind, onKind) {
           className: "kind-count",
           dataset: count ? { kind } : { kind, empty: "true" },
           "aria-pressed": selectedKind === kind ? "true" : "false",
-          "aria-label": `${KINDS[kind].label}：${count} 筆`,
+          "aria-label": t("list.kindCount", { kind: KINDS[kind].label, count }),
           onClick: () => onKind(kind),
         },
         `${KINDS[kind].short} `,
@@ -61,7 +61,7 @@ function card(item, selectedId) {
         { className: "badges" },
         kindBadge(item.kind),
         domainBadge(item.domain),
-        item.status === "disabled" ? el("span", { className: "badge badge-off", text: "停用" }) : null,
+        item.status === "disabled" ? el("span", { className: "badge badge-off", text: t("status.disabled") }) : null,
       ),
       el("span", { className: "card-title", title: item.title, text: item.title }),
       el("span", { className: "card-summary", text: item.summary }),
@@ -89,8 +89,8 @@ export function renderEmpty(onClear) {
     el(
       "li",
       { className: "empty" },
-      el("p", { text: "沒有符合的成果。" }),
-      el("button", { type: "button", className: "link-button", text: "清除篩選", onClick: onClear }),
+      el("p", { text: t("list.empty") }),
+      el("button", { type: "button", className: "link-button", text: t("list.clear"), onClick: onClear }),
     ),
   );
 }
