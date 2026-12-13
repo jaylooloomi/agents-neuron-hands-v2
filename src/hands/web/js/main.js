@@ -1,23 +1,37 @@
-// hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md，E59、E60、E61、E63）。
+// hands 成果瀏覽：三欄工作台（docs/dev/specs/frontendspec.md，E59、E60、E61、E63、E64）。
 // 唯讀：只呼叫 v1 讀取 API、GET /v1/sync 與 GET /v1/about；讀全文用維護讀取，不計任務使用次數。
-import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSync } from "./api.js";
+// 兩種模式共用中欄與右欄：成果（預設）與已沉澱的對話（frontendspec 第 14 節）。網址的 # 決定模式與選取。
+import { findMemories, getAbout, getMemory, getOverview, getRevisions, getSession, getSync, listSessions } from "./api.js";
 import { renderDetail, renderDetailMessage } from "./detail.js";
 import { el } from "./dom.js";
 import { closeAccountMenu, initHeader, renderAccount, startSync } from "./header.js";
 import { hydrateIcons } from "./icons.js";
 import { KIND_ORDER, KINDS } from "./labels.js";
 import { markSelected, renderCards, renderCount, renderEmpty, renderKindCounts } from "./list.js";
+import { createPager } from "./pager.js";
 import { initPanels, renderAbout } from "./panels.js";
-import { domainOptions, renderSidebar } from "./sidebar.js";
+import {
+  markSessionSelected,
+  renderSessionCards,
+  renderSessionCount,
+  renderSessionDetail,
+  renderSessionEmpty,
+  renderSessionFilter,
+} from "./sessions.js";
+import { domainOptions, renderSessionsNav, renderSidebar, revealSessionsNav } from "./sidebar.js";
+import { parseRoute, sessionHash, sessionKey, sessionLabel } from "./text.js";
 
 const $ = (id) => document.getElementById(id);
 const WIDE = window.matchMedia("(min-width: 900px)");
 const DRAWER = window.matchMedia("(max-width: 1199px)");
 const PLACEHOLDER = "點一筆成果，查看全文、來源與版本歷史。";
+const SESSION_PLACEHOLDER = "點一段對話，查看沉澱紀錄、狀態與產生的成果。";
 const TITLE = "hands 成果瀏覽";
+const SESSIONS = "已沉澱的對話";
 const SEARCH_DELAY = 300;
 
 const state = {
+  mode: "memories",
   q: "",
   kind: "",
   domain: "",
@@ -25,15 +39,19 @@ const state = {
   selected: "",
   tab: "content",
   overview: null,
-  next: null,
-  listSeq: 0,
   detailSeq: 0,
   aboutSeq: 0,
-  loadingMore: false,
   firstList: true,
   fromList: false,
   clickedCard: "",
-  listScroll: 0,
+  // 窄版：兩種清單各自記住捲到哪裡
+  scroll: { memories: 0, sessions: 0 },
+  // 已沉澱的對話
+  session: null,
+  sessionStatus: "",
+  sessionCount: null,
+  sessionsLoaded: false,
+  firstSessions: true,
 };
 
 function showBanner(message) {
@@ -49,10 +67,15 @@ function selectedHash() {
   }
 }
 
-// ------------------------------------------------------------------ 篩選
+// ------------------------------------------------------------------ 篩選與側欄
+
+function drawSessionsNav() {
+  renderSessionsNav({ count: state.sessionCount, current: state.mode === "sessions", onClick: openSessions });
+}
 
 function drawFilters() {
   renderSidebar({ overview: state.overview, state, onKind: (kind) => setKind(kind, true), onDomain: (domain) => setDomain(domain, true) });
+  drawSessionsNav();
   $("kind").value = state.kind;
   const domainSelect = $("domain");
   domainSelect.replaceChildren(
@@ -63,6 +86,7 @@ function drawFilters() {
 }
 
 function setKind(kind, fromSidebar = false) {
+  leaveSessions();
   state.kind = kind;
   drawFilters();
   if (fromSidebar) setDrawer(false);
@@ -70,6 +94,7 @@ function setKind(kind, fromSidebar = false) {
 }
 
 function setDomain(domain, fromSidebar = false) {
+  leaveSessions();
   state.domain = domain;
   drawFilters();
   if (fromSidebar) setDrawer(false);
@@ -83,6 +108,7 @@ function setSearchBoxes(value, except = null) {
 }
 
 function clearFilters() {
+  leaveSessions();
   state.q = "";
   state.kind = "";
   state.domain = "";
@@ -93,6 +119,7 @@ function clearFilters() {
 }
 
 async function loadOverview() {
+  const first = !state.overview;
   try {
     state.overview = await getOverview(state.includeDisabled);
     showBanner("");
@@ -100,48 +127,75 @@ async function loadOverview() {
     showBanner(error.message);
   }
   drawFilters();
+  // 領域要等概覽回來才列出來，「已沉澱的對話」可能被擠到側欄下面，再露出一次。
+  if (first && state.overview && state.mode === "sessions") revealSessionsNav();
 }
 
-// ------------------------------------------------------------------ 清單
+// ------------------------------------------------------------------ 模式
 
-const listEnd = $("list-end");
-const endObserver = new IntersectionObserver((entries) => {
-  if (entries.some((entry) => entry.isIntersecting)) loadList(true);
-}, { rootMargin: "240px" });
-
-function watchListEnd() {
-  // 重新觀察會立刻回報一次目前的狀態：清單很短、底部仍在畫面內時，會接著載入下一頁。
-  endObserver.unobserve(listEnd);
-  if (state.next !== null) endObserver.observe(listEnd);
+// 兩種清單各自保留（分頁、捲動與選取都不互相蓋掉），切換時只換顯示的那一個。
+function setMode(mode) {
+  if (state.mode === mode) return;
+  state.mode = mode;
+  const sessions = mode === "sessions";
+  $("app").dataset.mode = mode;
+  $("memory-view").hidden = sessions;
+  $("session-view").hidden = !sessions;
+  $("pane-title").textContent = sessions ? SESSIONS : "搜尋與篩選";
+  $("list-pane").setAttribute("aria-label", sessions ? SESSIONS : "成果清單");
+  $("detail-pane").setAttribute("aria-label", sessions ? "對話詳情" : "成果內容");
+  drawFilters();
+  if (sessions) revealSessionsNav();
 }
+
+// 網址：#sessions 是對話清單，#sessions/<agent_tool>/<session_id> 是選了對話，其他是成果的 ID。
+function route() {
+  const target = parseRoute(window.location.hash);
+  if (target.mode === "sessions") {
+    setMode("sessions");
+    if (!state.sessionsLoaded) loadSessions();
+    showSession(target.session);
+    return;
+  }
+  setMode("memories");
+  showDetail(target.id);
+}
+
+// 換網址並新增一筆瀏覽紀錄（上一頁可以回來），再照新網址顯示；網址沒變時只重新顯示。
+function go(hash) {
+  if (hash !== window.location.hash) window.history.pushState(null, "", hash || window.location.pathname + window.location.search);
+  route();
+}
+
+// 點側欄的「已沉澱的對話」：寬版回到上次選的那一段，窄版回到清單；每次都重新讀清單，狀態才是最新的。
+function openSessions() {
+  setDrawer(false);
+  state.sessionsLoaded = false;
+  go(sessionHash(WIDE.matches ? state.session : null));
+}
+
+// 點成果庫、類型、領域，或在搜尋框打字：回到成果。寬版回到上次選的那一筆，窄版回到清單。
+function leaveSessions() {
+  if (state.mode !== "sessions") return;
+  go(WIDE.matches && state.selected ? `#${encodeURIComponent(state.selected)}` : "");
+}
+
+// ------------------------------------------------------------------ 成果清單
 
 function listError(message) {
   $("list-error").textContent = message || "";
   $("list-error").hidden = !message;
 }
 
-async function loadList(append = false) {
-  if (append && (state.next === null || state.loadingMore)) return;
-  if (!append) {
-    // 換條件時先停掉自動載入：舊清單的下一頁位置不能用在新條件上，等新的第一頁回來再接著看底部。
-    // 舊條件還在路上的下一頁會因為序號不同被丟掉，不能讓它擋住新條件的載入。
-    endObserver.unobserve(listEnd);
-    state.next = null;
-    state.loadingMore = false;
-  }
-  const seq = append ? state.listSeq : ++state.listSeq;
-  const offset = append ? state.next : 0;
-  $("more").hidden = true;
-  if (append) {
-    state.loadingMore = true;
-  } else {
+const memoryPager = createPager({
+  end: $("list-end"),
+  more: $("more"),
+  fetchPage: (offset) => findMemories({ q: state.q, kind: state.kind, domain: state.domain, includeDisabled: state.includeDisabled, offset }),
+  onStart: () => {
     renderCount("讀取中…");
     listError("");
-  }
-  try {
-    const result = await findMemories({ q: state.q, kind: state.kind, domain: state.domain, includeDisabled: state.includeDisabled, offset });
-    if (seq !== state.listSeq) return;
-    state.next = result.next_offset ?? null;
+  },
+  onPage: (result, append) => {
     renderCount(`共 ${result.total} 筆結果`);
     renderKindCounts(result.kind_counts, state.kind, (kind) => setKind(state.kind === kind ? "" : kind));
     if (!append && result.no_match) renderEmpty(clearFilters);
@@ -150,24 +204,17 @@ async function loadList(append = false) {
       state.firstList = false;
       autoSelect(result.items);
     }
-  } catch (error) {
-    if (seq !== state.listSeq) return;
-    if (append) {
-      // 載入下一頁失敗：停掉自動載入，改由「載入更多」重試；不然底部還在畫面內時會不停重送。
-      endObserver.unobserve(listEnd);
-      $("more").hidden = false;
-      return;
-    }
-    state.next = null;
+  },
+  onError: (error) => {
     renderCount("");
     renderKindCounts(null);
     $("list").replaceChildren();
     listError(error.message);
-  } finally {
-    // 舊條件的下一頁晚回來時，不能清掉新條件正在載入的標記，否則同一頁會被要兩次。
-    if (append && seq === state.listSeq) state.loadingMore = false;
-  }
-  if (seq === state.listSeq) watchListEnd();
+  },
+});
+
+function loadList() {
+  memoryPager.load();
 }
 
 // 第一次載入、網址沒有 #ID、而且是寬版時，自動選第一筆，不新增瀏覽紀錄。
@@ -177,9 +224,10 @@ function autoSelect(items) {
   showDetail(items[0].id);
 }
 
+// 上、下鍵在卡片之間移動（兩種清單都用）。
 function moveCardFocus(event) {
   if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const cards = [...$("list").querySelectorAll("a.card")];
+  const cards = [...event.currentTarget.querySelectorAll("a.card")];
   const index = cards.indexOf(document.activeElement);
   if (index < 0) return;
   event.preventDefault();
@@ -187,13 +235,104 @@ function moveCardFocus(event) {
   cards[Math.max(0, Math.min(cards.length - 1, next))].focus();
 }
 
-// ------------------------------------------------------------------ 詳情
+// ------------------------------------------------------------------ 已沉澱的對話的清單
+
+function sessionError(message) {
+  $("session-error").textContent = message || "";
+  $("session-error").hidden = !message;
+}
+
+function setSessionCount(count) {
+  state.sessionCount = Number.isFinite(count) ? count : null;
+  drawSessionsNav();
+}
+
+const sessionPager = createPager({
+  end: $("session-end"),
+  more: $("session-more"),
+  fetchPage: (offset) => listSessions({ status: state.sessionStatus, offset }),
+  onStart: () => {
+    renderSessionCount("讀取中…");
+    sessionError("");
+  },
+  onPage: (result, append) => {
+    setSessionCount(result.counts && result.counts.all);
+    renderSessionFilter(result.counts, state.sessionStatus);
+    renderSessionCount(`共 ${result.total} 段對話`);
+    if (!append && !result.items.length) renderSessionEmpty({ filtered: Boolean(state.sessionStatus), onClear: () => setSessionStatus("") });
+    else renderSessionCards(result.items, { append, selected: sessionKey(state.session) });
+    if (!append && state.firstSessions) {
+      state.firstSessions = false;
+      autoSelectSession(result.items);
+    }
+  },
+  onError: (error) => {
+    renderSessionCount("");
+    $("session-list").replaceChildren();
+    sessionError(error.message);
+  },
+});
+
+function loadSessions() {
+  state.sessionsLoaded = true;
+  sessionPager.load();
+}
+
+function setSessionStatus(status) {
+  state.sessionStatus = status;
+  $("session-status").value = status;
+  loadSessions();
+}
+
+// 第一次讀到對話清單、網址沒有選對話、而且是寬版時，自動選第一段，不新增瀏覽紀錄。
+function autoSelectSession(items) {
+  if (state.mode !== "sessions" || state.session || !WIDE.matches || !items.length) return;
+  window.history.replaceState(null, "", sessionHash(items[0]));
+  showSession(items[0]);
+}
+
+// 側欄的數字：啟動時讀一次（只要 1 筆，數字在 counts）；之後讀清單時一起更新。讀不到時不顯示數字。
+async function loadSessionCount() {
+  try {
+    const result = await listSessions({ limit: 1 });
+    if (!state.sessionsLoaded) setSessionCount(result.counts && result.counts.all);
+  } catch (error) {
+    // 進到清單時會顯示錯誤。
+  }
+}
+
+// ------------------------------------------------------------------ 右欄
 
 function setView(view) {
   $("app").dataset.view = view;
 }
 
-// 窄版（一欄）：進詳情前記住清單捲到哪裡，返回時捲回去，並把焦點放回剛才那張卡片。
+// 沒有選取：右欄顯示提示。窄版（一欄）回到清單，捲回原本的位置，並把焦點放回剛才那張卡片。
+function showList({ list, match, placeholder, title, narrow }) {
+  setView("list");
+  document.title = title;
+  $("detail").replaceChildren(renderDetailMessage(placeholder));
+  if (!narrow) return;
+  window.scrollTo(0, state.scroll[state.mode]);
+  const card = [...list.querySelectorAll("a.card")].find(match);
+  if (card) card.focus({ preventScroll: true });
+}
+
+// 進詳情：窄版先記住清單捲到哪裡，再捲到頂端。分頁標題先換回這一頁的名稱，讀不到時才不會留著上一筆的標題。
+function enterDetail(narrow) {
+  if (narrow && $("app").dataset.view === "list") state.scroll[state.mode] = window.scrollY;
+  setView("detail");
+  document.title = state.mode === "sessions" ? `${SESSIONS}｜${TITLE}` : TITLE;
+  if (narrow) window.scrollTo(0, 0);
+  $("detail").replaceChildren(renderDetailMessage("讀取中…"));
+}
+
+function detailReady(title) {
+  document.title = `${title}｜${TITLE}`;
+  $("detail-pane").scrollTop = 0;
+  if (!WIDE.matches) window.scrollTo(0, 0);
+}
+
 async function showDetail(id) {
   const seq = ++state.detailSeq;
   const detail = $("detail");
@@ -206,20 +345,10 @@ async function showDetail(id) {
   state.clickedCard = "";
   markSelected(id);
   if (!id) {
-    setView("list");
-    document.title = TITLE;
-    detail.replaceChildren(renderDetailMessage(PLACEHOLDER));
-    if (narrow) {
-      window.scrollTo(0, state.listScroll);
-      const card = [...$("list").querySelectorAll("a.card")].find((link) => link.dataset.id === previous);
-      if (card) card.focus({ preventScroll: true });
-    }
+    showList({ list: $("list"), match: (card) => card.dataset.id === previous, placeholder: PLACEHOLDER, title: TITLE, narrow });
     return;
   }
-  if (narrow && $("app").dataset.view === "list") state.listScroll = window.scrollY;
-  setView("detail");
-  if (narrow) window.scrollTo(0, 0);
-  detail.replaceChildren(renderDetailMessage("讀取中…"));
+  enterDetail(narrow);
   try {
     const [memory, revisions] = await Promise.all([getMemory(id), getRevisions(id)]);
     if (seq !== state.detailSeq) return;
@@ -228,9 +357,43 @@ async function showDetail(id) {
       return;
     }
     detail.replaceChildren(...renderDetail(memory, revisions, { tab: state.tab, onTab: (tab) => (state.tab = tab) }));
-    document.title = `${memory.title}｜${TITLE}`;
-    $("detail-pane").scrollTop = 0;
-    if (!WIDE.matches) window.scrollTo(0, 0);
+    detailReady(memory.title);
+  } catch (error) {
+    if (seq !== state.detailSeq) return;
+    detail.replaceChildren(renderDetailMessage(error.message, { error: true }));
+  }
+}
+
+async function showSession(session) {
+  const seq = ++state.detailSeq;
+  const detail = $("detail");
+  const key = sessionKey(session);
+  const previous = sessionKey(state.session);
+  const narrow = !WIDE.matches;
+  state.session = key ? { agent_tool: session.agent_tool, session_id: session.session_id } : null;
+  state.fromList = Boolean(key) && state.clickedCard === key;
+  state.clickedCard = "";
+  markSessionSelected(key);
+  if (!key) {
+    showList({
+      list: $("session-list"),
+      match: (card) => card.dataset.key === previous,
+      placeholder: SESSION_PLACEHOLDER,
+      title: `${SESSIONS}｜${TITLE}`,
+      narrow,
+    });
+    return;
+  }
+  enterDetail(narrow);
+  try {
+    const found = await getSession(session.agent_tool, session.session_id);
+    if (seq !== state.detailSeq) return;
+    if (!found || !found.distilled) {
+      detail.replaceChildren(renderDetailMessage("這段對話沒有沉澱紀錄。", { error: true }));
+      return;
+    }
+    detail.replaceChildren(...renderSessionDetail(found));
+    detailReady(sessionLabel(found));
   } catch (error) {
     if (seq !== state.detailSeq) return;
     detail.replaceChildren(renderDetailMessage(error.message, { error: true }));
@@ -240,6 +403,11 @@ async function showDetail(id) {
 function backToList() {
   if (state.fromList) {
     window.history.back();
+    return;
+  }
+  if (state.mode === "sessions") {
+    window.history.replaceState(null, "", "#sessions");
+    showSession(null);
     return;
   }
   window.history.replaceState(null, "", window.location.pathname + window.location.search);
@@ -261,7 +429,11 @@ function setDrawer(open) {
   $("scrim").hidden = !open;
   $("list-pane").inert = open;
   $("detail-pane").inert = open;
-  if (open) $("nav-home").focus();
+  if (open && state.mode === "sessions") {
+    // 看已沉澱的對話時，焦點放在目前這一項；側欄正在滑出，不讓瀏覽器自己捲，只捲側欄。
+    document.querySelector("#nav-sessions .nav-item").focus({ preventScroll: true });
+    revealSessionsNav();
+  } else if (open) $("nav-home").focus();
   else if (DRAWER.matches) $("drawer-toggle").focus();
 }
 
@@ -287,6 +459,7 @@ function bindEvents() {
   let timer = 0;
   for (const input of [$("global-q"), $("q")]) {
     input.addEventListener("input", () => {
+      leaveSessions();
       setSearchBoxes(input.value, input);
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
@@ -316,12 +489,14 @@ function bindEvents() {
     loadOverview();
     loadList();
   });
-  $("more").addEventListener("click", () => loadList(true));
-  $("list").addEventListener("keydown", moveCardFocus);
-  $("list").addEventListener("click", (event) => {
-    const card = event.target.closest("a.card");
-    if (card) state.clickedCard = card.dataset.id;
-  });
+  $("session-status").addEventListener("change", () => setSessionStatus($("session-status").value));
+  for (const list of [$("list"), $("session-list")]) {
+    list.addEventListener("keydown", moveCardFocus);
+    list.addEventListener("click", (event) => {
+      const card = event.target.closest("a.card");
+      if (card) state.clickedCard = card.dataset.id || card.dataset.key;
+    });
+  }
   $("back").addEventListener("click", backToList);
   $("drawer-toggle").addEventListener("click", () => setDrawer(!drawerOpen()));
   $("scrim").addEventListener("click", () => setDrawer(false));
@@ -334,7 +509,7 @@ function bindEvents() {
   DRAWER.addEventListener("change", () => {
     if (!DRAWER.matches) setDrawer(false);
   });
-  window.addEventListener("hashchange", () => showDetail(selectedHash()));
+  window.addEventListener("hashchange", route);
 }
 
 function start() {
@@ -355,7 +530,8 @@ function start() {
   loadList();
   startSync(getSync);
   loadAbout();
-  showDetail(selectedHash());
+  route();
+  if (!state.sessionsLoaded) loadSessionCount();
 }
 
 start();

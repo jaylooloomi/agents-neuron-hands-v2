@@ -1,0 +1,178 @@
+// 已沉澱的對話（frontendspec 第 14 節）：中欄的對話卡片、狀態下拉與數量，右欄的詳情。
+// 所有資料都用 textContent 或文字節點顯示；畫面只讀，只提供複製。
+import { infoRow, pill } from "./detail.js";
+import { copyButton, copyText, el } from "./dom.js";
+import { icon } from "./icons.js";
+import { AGENT_TOOLS, SESSION_STATUS, SESSION_STATUS_ORDER, labelOf } from "./labels.js";
+import { kindBadge } from "./list.js";
+import {
+  describeResult,
+  describeSessionStatus,
+  describeVia,
+  formatBytes,
+  formatTime,
+  sessionHash,
+  sessionKey,
+  sessionLabel,
+  sessionNote,
+  sessionPrompt,
+} from "./text.js";
+
+const join = (parts) => parts.filter(Boolean).join("・");
+
+function statusPill(session) {
+  const view = describeSessionStatus(session);
+  return pill(view.tone, view.icon, view.label, { filled: view.filled });
+}
+
+// ------------------------------------------------------------------ 中欄
+
+function card(session, selected) {
+  const key = sessionKey(session);
+  const label = sessionLabel(session);
+  return el(
+    "li",
+    null,
+    el(
+      "a",
+      { className: "card session-card", href: sessionHash(session), dataset: { key }, "aria-current": key === selected ? "true" : null },
+      el("span", { className: "card-title", title: label, text: label }),
+      el("span", { className: "session-meta", text: join([session.project, formatTime(session.processed_at), describeVia(session, { short: true })]) }),
+      el("span", { className: "session-state" }, statusPill(session)),
+      icon("chevron-right", { size: 20, className: "card-chevron" }),
+    ),
+  );
+}
+
+export function renderSessionCards(items, { append = false, selected = "" } = {}) {
+  const list = document.getElementById("session-list");
+  const nodes = items.map((item) => card(item, selected));
+  if (append) list.append(...nodes);
+  else list.replaceChildren(...nodes);
+}
+
+export function markSessionSelected(key) {
+  for (const link of document.querySelectorAll("#session-list a.card")) {
+    if (link.dataset.key === key) link.setAttribute("aria-current", "true");
+    else link.removeAttribute("aria-current");
+  }
+}
+
+export function renderSessionCount(text) {
+  document.getElementById("session-count").textContent = text;
+}
+
+// 狀態下拉：全部與 4 種狀態，附上數量；還沒讀到數量時只列名稱。
+export function renderSessionFilter(counts, status) {
+  const select = document.getElementById("session-status");
+  const count = (key) => (counts ? `（${counts[key] || 0}）` : "");
+  select.replaceChildren(
+    el("option", { value: "", text: `全部${count("all")}` }),
+    ...SESSION_STATUS_ORDER.map((key) => el("option", { value: key, text: `${SESSION_STATUS[key].label}${count(key)}` })),
+  );
+  select.value = status;
+}
+
+export function renderSessionEmpty({ filtered, onClear }) {
+  document.getElementById("session-list").replaceChildren(
+    el(
+      "li",
+      { className: "empty" },
+      filtered
+        ? [el("p", { text: "沒有符合的對話。" }), el("button", { type: "button", className: "link-button", text: "清除篩選", onClick: onClear })]
+        : [el("p", { text: "還沒有沉澱過的對話。" }), el("p", { className: "empty-hint", text: "用 hands 沉澱或批次沉澱對話之後，會列在這裡。" })],
+    ),
+  );
+}
+
+// ------------------------------------------------------------------ 右欄
+
+function fileText(session) {
+  if (session.file) return join([`最後修改 ${formatTime(session.file.modified_at)}`, formatBytes(session.file.size_bytes)]);
+  return session.status === "file_missing" ? "已不在" : "無法讀取";
+}
+
+function promptRow(text) {
+  const body = el("pre", { className: "prompt-text", text });
+  const hint = el("span", { className: "copy-hint", role: "status" });
+  const button = copyButton("複製 prompt");
+  button.addEventListener("click", () => copyText(text, { button, selectNode: body, hint }));
+  return infoRow("建議 prompt", el("div", { className: "prompt-box" }, body, button), el("div", { className: "prompt-actions" }, hint));
+}
+
+// 成果連結：點了回到成果，打開那一筆；停用的標「停用」。
+function memoryList(memories) {
+  if (!memories.length) return el("p", { className: "muted", text: "目前沒有成果引用這段對話。" });
+  return el(
+    "ul",
+    { className: "session-memory-list" },
+    memories.map((memory) =>
+      el(
+        "li",
+        null,
+        el(
+          "a",
+          { className: "session-memory", href: `#${encodeURIComponent(memory.id)}` },
+          kindBadge(memory.kind),
+          el("span", { className: "session-memory-title", text: memory.title }),
+          memory.status === "disabled" ? el("span", { className: "badge badge-off", text: "停用" }) : null,
+          icon("chevron-right", { size: 18, className: "session-memory-chevron" }),
+        ),
+      ),
+    ),
+  );
+}
+
+export function renderSessionDetail(session) {
+  const idCode = el("code", { text: session.session_id });
+  const idHint = el("span", { className: "copy-hint", role: "status" });
+  const idCopy = copyButton("複製 session ID", { size: 14 });
+  idCopy.addEventListener("click", () => copyText(session.session_id, { button: idCopy, selectNode: idCode, hint: idHint }));
+  const head = el(
+    "div",
+    { className: "detail-head" },
+    el(
+      "div",
+      { className: "head-main" },
+      el("p", { className: "badges" }, el("span", { className: "badge badge-domain", text: labelOf(AGENT_TOOLS, session.agent_tool) })),
+      el("h2", { className: "detail-title", id: "detail-title", text: sessionLabel(session) }),
+      el("p", { className: "pills" }, statusPill(session)),
+      el("p", { className: "ids session-ids" }, "session ID", idCode, idCopy, idHint),
+    ),
+  );
+  const result = session.result || {};
+  const outcome = describeResult(result);
+  const rows = [
+    infoRow(
+      "專案",
+      el("p", { className: "info-text", text: session.project || "（不明）" }),
+      session.project_dir ? el("p", { className: "info-sub info-path", text: session.project_dir }) : null,
+    ),
+    infoRow("最近一次沉澱", el("p", { className: "info-text", text: join([formatTime(session.processed_at), describeVia(session)]) })),
+  ];
+  if (result.coverage) rows.push(infoRow("涵蓋範圍", el("p", { className: "info-text", text: result.coverage })));
+  if (outcome || result.note) {
+    rows.push(
+      infoRow(
+        "這次的結果",
+        outcome ? el("p", { className: "info-text", text: outcome }) : null,
+        result.note ? el("p", { className: "info-sub", text: result.note }) : null,
+      ),
+    );
+  }
+  rows.push(infoRow("紀錄檔", el("p", { className: "info-text", text: fileText(session) })));
+  rows.push(infoRow("狀態", el("p", { className: "info-text", text: sessionNote(session) })));
+  const prompt = sessionPrompt(session);
+  if (prompt) rows.push(promptRow(prompt));
+  const memories = session.memory_list || [];
+  return [
+    head,
+    el("section", { className: "info-card", "aria-label": "沉澱紀錄" }, rows),
+    el(
+      "section",
+      { className: "session-memories", "aria-labelledby": "session-memories-title" },
+      el("h3", { className: "panel-heading", id: "session-memories-title", text: `這段對話產生的成果（${memories.length}）` }),
+      memoryList(memories),
+    ),
+  ];
+}

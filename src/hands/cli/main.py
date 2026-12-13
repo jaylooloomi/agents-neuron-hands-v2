@@ -110,6 +110,10 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="render：精簡讀法，只列對話文字（略過工具呼叫與結果、與原文重疊的壓縮摘要；助手文字每則最多 1500 字；#N 編號不變）",
     )
+    p.add_argument(
+        "--after",
+        help="render：從這個時間（ISO，例如 v1/sessions 的 since）之後的第一則訊息開始；#N 編號不變，前文用 --offset 0 讀",
+    )
 
     p = sub.add_parser("ui", parents=[common], help="打開唯讀網頁畫面（自動按需啟動服務）")
     p.add_argument("--no-open", action="store_true", help="只印網址，不打開瀏覽器")
@@ -288,11 +292,17 @@ def cmd_sessions(args: argparse.Namespace, layout: HomeLayout) -> int:
             max_bytes=args.max_bytes or None,
             brief=args.brief,
             cache_dir=layout.tmp_dir / "render-cache",
+            after=args.after,
         )
     if args.json or args.action != "render":
         _print_json(result)
     else:
-        print(result["text"])
+        if result.get("after_found") is True:
+            print(f"（從 {result['after']} 之後的第一則訊息開始；之前的內容可以用 --offset 0 讀）")
+        if result.get("after_found") is False:
+            print(f"（{result['after']} 之後沒有新的訊息）")
+        else:
+            print(result["text"])
         grown = f"（{result['converted_at']} 轉換；之後紀錄檔仍有新增，要讀新內容請從 --offset 0 重新開始）" if result.get("grown") else ""
         if result.get("next_offset") is not None:
             # 頁尾寫明本頁起點：紀錄內文可能引用舊的頁尾提示，讀者可用起點核對哪一行才是這一頁的提示。

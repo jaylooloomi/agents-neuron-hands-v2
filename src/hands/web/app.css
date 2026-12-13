@@ -1867,6 +1867,115 @@ button {
   }
 }
 
+/* ------------------------------------------------------------------ 已沉澱的對話（frontendspec 第 14 節） */
+
+.pill[data-tone="warn"] {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+/* 對話清單只有一個下拉選單：寬度跟著最長的選項，不截斷 */
+.session-filters .select-field,
+.session-filters .select-box {
+  flex: 0 1 auto;
+}
+
+.session-filters .select-box select {
+  width: auto;
+  max-width: 100%;
+}
+
+.session-meta {
+  display: block;
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.session-state {
+  display: flex;
+  margin-top: 10px;
+}
+
+.session-state .pill {
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 13.5px;
+}
+
+.session-state .pill .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.empty .empty-hint {
+  font-size: 14px;
+}
+
+.info-sub {
+  margin: 2px 0 0;
+  color: var(--text-muted);
+  font-size: 13.5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.info-path {
+  font-family: var(--mono);
+  font-size: 12.5px;
+}
+
+.session-memories {
+  margin-top: 6px;
+}
+
+.session-memory-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-memory {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.session-memory:hover {
+  border-color: var(--primary-hover);
+}
+
+.session-memory-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.session-memory-chevron {
+  flex: none;
+  color: var(--text-muted);
+}
+
+@media (max-width: 599px) {
+  /* session ID 很長：窄畫面讓 ID 在自己的位置換行，複製鈕留在旁邊，不單獨掉到下一行 */
+  .session-ids code {
+    flex: 1 1 12ch;
+  }
+}
+
 /* ------------------------------------------------------------------ 視窗（設定、說明） */
 
 .dialog {
@@ -2211,16 +2320,25 @@ button {
   }
 
   .drawer-toggle {
-    margin-right: 10px;
+    margin-right: 8px;
     padding: 0 9px;
   }
 
+  /* 名稱和右上角的按鈕要在同一行：名稱只用剩下的寬度，字也跟著畫面寬度縮一點；頂部高度固定，
+     按鈕被擠到下一行就會被切掉（0.3.3 改名「Neuron Hands」後，390 寬以下就會這樣）。再窄才省略成「…」。 */
   .brand {
+    flex: 1 1 0;
+    min-width: 0;
     gap: 6px;
+    margin-right: 6px;
   }
 
   .brand-name {
-    font-size: 21px;
+    overflow: hidden;
+    font-size: clamp(17px, 5vw, 21px);
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .filters {

@@ -240,6 +240,21 @@ def create_app(
     def batch_item(job_id: str, payload: dict = Body(...)) -> dict[str, Any]:
         return {"ok": True, **core.batches.update_item(job_id, payload)}
 
+    @app.get("/v1/sessions")
+    def session_list(status: str | None = None, limit: int = 50, offset: int = 0) -> dict[str, Any]:
+        return {"ok": True, **core.sessions.list(status=status, limit=limit, offset=offset)}
+
+    @app.get("/v1/sessions/{agent_tool}/{session_id}")
+    def session_get(agent_tool: str, session_id: str) -> dict[str, Any]:
+        return {"ok": True, **core.sessions.get(agent_tool, session_id)}
+
+    @app.post("/v1/sessions/{agent_tool}/{session_id}/progress", status_code=201)
+    def session_record(response: Response, agent_tool: str, session_id: str, payload: dict = Body(...)) -> dict[str, Any]:
+        result = core.sessions.record(agent_tool, session_id, payload)
+        if result.get("replayed"):
+            response.status_code = 200
+        return {"ok": True, **result}
+
     @app.get("/v1/sync")
     def sync_status(wait: float = 0.0, data_version: int | None = None) -> dict[str, Any]:
         if sync is None:

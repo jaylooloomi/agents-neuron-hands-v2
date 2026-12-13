@@ -22,6 +22,7 @@ from ..storage.schema import KINDS
 from ..util import canonical_json, new_id, sha256_text, utcnow_iso
 from . import records, search, validate
 from .batches import BatchStore
+from .progress import SessionStore
 
 log = logging.getLogger("hands.core")
 
@@ -40,6 +41,7 @@ class HandsCore:
         self.db_path = Path(db_path)
         self.cache = cache or MemoryCache()
         self.batches = BatchStore(self)
+        self.sessions = SessionStore(self)
         self.on_change = on_change
         self._write_lock = threading.RLock()
 

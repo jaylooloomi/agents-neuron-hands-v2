@@ -1,4 +1,4 @@
-// 左側欄：成果庫、依類型與依領域瀏覽（frontendspec 5.3）。數字來自 overview，不隨搜尋改變。
+// 左側欄：成果庫、依類型與依領域瀏覽（frontendspec 5.3），以及沉澱紀錄（第 14 節）。數字來自 overview，不隨搜尋改變。
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
 import { DOMAIN_FALLBACK_ICON, DOMAIN_ICONS, KIND_ORDER, KINDS, UNASSIGNED, UNASSIGNED_ICON, UNASSIGNED_LABEL } from "./labels.js";
@@ -35,14 +35,16 @@ function navItem({ iconName, label, count, current, kind, onClick }) {
       { type: "button", className: "nav-item", "aria-current": current ? "true" : null, dataset: kind ? { kind } : undefined, onClick },
       icon(iconName, { size: 22, className: "nav-icon" }),
       el("span", { className: "nav-label", text: label }),
-      el("span", { className: "nav-count", text: count }),
+      count === null || count === undefined ? null : el("span", { className: "nav-count", text: count }),
     ),
   );
 }
 
+// 看已沉澱的對話時，成果的項目都不標成目前所在；點了就回到成果（再點一次同一項才取消篩選）。
 export function renderSidebar({ overview, state, onKind, onDomain }) {
+  const memories = state.mode !== "sessions";
   const home = document.getElementById("nav-home");
-  if (!state.kind && !state.domain) home.setAttribute("aria-current", "true");
+  if (memories && !state.kind && !state.domain) home.setAttribute("aria-current", "true");
   else home.removeAttribute("aria-current");
   document.getElementById("nav-kinds").replaceChildren(
     ...KIND_ORDER.map((kind) =>
@@ -50,9 +52,9 @@ export function renderSidebar({ overview, state, onKind, onDomain }) {
         iconName: KINDS[kind].icon,
         label: KINDS[kind].label,
         count: (overview && overview.by_kind && overview.by_kind[kind]) || 0,
-        current: state.kind === kind,
+        current: memories && state.kind === kind,
         kind,
-        onClick: () => onKind(state.kind === kind ? "" : kind),
+        onClick: () => onKind(memories && state.kind === kind ? "" : kind),
       }),
     ),
   );
@@ -62,9 +64,35 @@ export function renderSidebar({ overview, state, onKind, onDomain }) {
         iconName: option.icon,
         label: option.label,
         count: option.count,
-        current: state.domain === option.value,
-        onClick: () => onDomain(state.domain === option.value ? "" : option.value),
+        current: memories && state.domain === option.value,
+        onClick: () => onDomain(memories && state.domain === option.value ? "" : option.value),
       }),
     ),
   );
+}
+
+// 「沉澱紀錄」一組只有一項「已沉澱的對話」；數字是處理過的對話數（counts.all），還沒讀到時不顯示。
+export function renderSessionsNav({ count, current, onClick }) {
+  document
+    .getElementById("nav-sessions")
+    .replaceChildren(navItem({ iconName: "clock", label: "已沉澱的對話", count, current, onClick }));
+}
+
+const REVEAL_MARGIN = 12;
+
+// 「已沉澱的對話」在側欄最下面，矮一點的視窗要捲才看得到。進到這一頁（包括重新整理、直接開網址）
+// 或打開收起的側欄時，只捲側欄自己的捲動區，讓這一項剛好露出來；不用 scrollIntoView，免得連頁面一起捲。
+export function revealSessionsNav() {
+  const item = document.querySelector("#nav-sessions .nav-item");
+  const sidebar = item && item.closest(".sidebar");
+  if (!sidebar) return;
+  for (let box = item.parentElement; box && sidebar.contains(box); box = box.parentElement) {
+    const overflow = window.getComputedStyle(box).overflowY;
+    if ((overflow !== "auto" && overflow !== "scroll") || box.scrollHeight <= box.clientHeight) continue;
+    const view = box.getBoundingClientRect();
+    const rect = item.getBoundingClientRect();
+    if (rect.bottom > view.bottom) box.scrollTop += rect.bottom - view.bottom + REVEAL_MARGIN;
+    else if (rect.top < view.top) box.scrollTop -= view.top - rect.top + REVEAL_MARGIN;
+    return;
+  }
 }

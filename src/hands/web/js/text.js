@@ -1,6 +1,6 @@
-// 文字處理：時間格式、適用情境切句、快捷鍵標示、同步狀態說明。
+// 文字處理：時間格式、適用情境切句、快捷鍵標示、同步狀態說明、已沉澱的對話（網址、狀態與 prompt）。
 // 純函式，不碰 DOM；Node 測試直接載入（tests/web/text.test.mjs）。
-import { SYNC_ERRORS, SYNC_STATES } from "./labels.js";
+import { SESSION_STATUS, SESSION_VIA, SYNC_ERRORS, SYNC_STATES } from "./labels.js";
 
 const pad = (value) => String(value).padStart(2, "0");
 
@@ -144,4 +144,99 @@ export function themeToggleView(resolved) {
   return resolved === "dark"
     ? { icon: "sun", label: "淺色", action: "切換成淺色", next: "light" }
     : { icon: "moon", label: "深色", action: "切換成深色", next: "dark" };
+}
+
+// ------------------------------------------------------------------ 已沉澱的對話（frontendspec 第 14 節）
+
+// 一段對話的識別：agent_tool 不含「/」，所以「agent_tool/session_id」不會混淆。
+export function sessionKey(session) {
+  return session && session.agent_tool && session.session_id ? `${session.agent_tool}/${session.session_id}` : "";
+}
+
+// 網址：#sessions 是對話清單，#sessions/<agent_tool>/<session_id> 是選了一段對話，其他是成果的 ID。
+// 解碼失敗時當成成果模式、不選任何一筆。
+export function parseRoute(hash) {
+  const raw = String(hash ?? "").replace(/^#/, "");
+  if (raw === "sessions" || raw.startsWith("sessions/")) {
+    const parts = raw === "sessions" ? [] : raw.slice("sessions/".length).split("/");
+    if (parts.length !== 2 || !parts[0] || !parts[1]) return { mode: "sessions", session: null };
+    try {
+      return { mode: "sessions", session: { agent_tool: decodeURIComponent(parts[0]), session_id: decodeURIComponent(parts[1]) } };
+    } catch (error) {
+      return { mode: "memories", id: "" };
+    }
+  }
+  try {
+    return { mode: "memories", id: decodeURIComponent(raw) };
+  } catch (error) {
+    return { mode: "memories", id: "" };
+  }
+}
+
+export function sessionHash(session) {
+  if (!sessionKey(session)) return "#sessions";
+  return `#sessions/${encodeURIComponent(session.agent_tool)}/${encodeURIComponent(session.session_id)}`;
+}
+
+// 卡片與詳情的標題：沒有標題時用 session ID 的前 8 碼。
+export function sessionLabel(session) {
+  const title = String(session?.title ?? "").trim();
+  if (title) return title;
+  const id = String(session?.session_id ?? "");
+  return id ? `session ${id.slice(0, 8)}` : "（沒有標題）";
+}
+
+export function describeSessionStatus(session) {
+  const key = SESSION_STATUS[session?.status] ? session.status : "unknown";
+  const entry = SESSION_STATUS[key];
+  const count = Number(session?.new_messages);
+  const label = key === "new_messages" && Number.isFinite(count) && count > 0 ? `有 ${count} 則新訊息` : entry.label;
+  return { key, label, icon: entry.icon, tone: entry.tone, filled: Boolean(entry.filled) };
+}
+
+// 沉澱的方式；批次沉澱附上工作標題（short 時不附）。
+export function describeVia(session, { short = false } = {}) {
+  const label = SESSION_VIA[session?.via] || String(session?.via ?? "");
+  const job = !short && session?.via === "batch" && session.job && session.job.title ? `（${session.job.title}）` : "";
+  return label + job;
+}
+
+// 處理結果：「新增 2、更新 1」，有略過或未解衝突時加上；沒有結果時回傳空字串。
+export function describeResult(result) {
+  if (!result || typeof result !== "object") return "";
+  const parts = [];
+  if (Number.isFinite(result.created)) parts.push(`新增 ${result.created}`);
+  if (Number.isFinite(result.updated)) parts.push(`更新 ${result.updated}`);
+  if (result.skipped) parts.push(`略過 ${result.skipped}`);
+  if (result.conflicts) parts.push(`未解衝突 ${result.conflicts}`);
+  return parts.join("、");
+}
+
+// 詳情的狀態說明。
+// 依成果來源推定的對話（via 是 source）沒有沉澱點：成果的新版本會沿用原有的來源，推定的時間可能晚於實際沉澱，
+// 不能當成起點，所以建議整段重新沉澱（PR #17 審查後）。
+export function sessionNote(session) {
+  const status = describeSessionStatus(session).key;
+  if (status === "new_messages") {
+    const count = Number(session.new_messages);
+    const what = Number.isFinite(count) && count > 0 ? ` ${count} 則新訊息` : "新訊息";
+    const last = session.last_message_at ? `（最後一則在 ${formatTime(session.last_message_at)}）` : "";
+    if (session.via === "source") {
+      return `上次沉澱之後有${what}${last}。這段對話沒有處理紀錄，不確定上次讀到哪裡；可以複製下面的 prompt 重新沉澱整段對話，已保存的內容會在比對時略過。`;
+    }
+    return `上次沉澱之後有${what}${last}。可以複製下面的 prompt，只沉澱新的部分。`;
+  }
+  if (status === "no_new") return "上次沉澱之後沒有新訊息，不需要重新沉澱。";
+  if (status === "file_missing") return "找不到這段對話的紀錄檔（Claude Code 可能已刪除），無法重新沉澱；已保存的成果不受影響。";
+  if (session?.agent_tool && session.agent_tool !== "claude-code") return "不是 Claude Code 的對話，無法判斷有沒有新訊息。";
+  return "無法判斷有沒有新訊息：session ID 不是一般的格式，或紀錄檔讀不了。";
+}
+
+// 有新訊息時給一段可以複製的 prompt：交給 hands 批次沉澱，只處理上次沉澱之後的新內容；
+// 依成果來源推定的對話改成整段重新沉澱。其他狀態回傳 null。
+export function sessionPrompt(session) {
+  if (!session || describeSessionStatus(session).key !== "new_messages" || !session.session_id) return null;
+  const title = String(session.title ?? "").trim();
+  const what = session.via === "source" ? "重新批次沉澱這個 session 的整段對話" : "批次沉澱這個 session 上次沉澱之後的新內容";
+  return `用 hands ${what}：${session.session_id}${title ? `（${title}）` : ""}`;
 }

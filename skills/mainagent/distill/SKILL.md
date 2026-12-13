@@ -36,10 +36,13 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 | 用途 | 指令 |
 |---|---|
 | 取得目前 session（來源） | `{{HANDS_CLI}} sessions current --cwd "$(pwd)"` |
+| 查這段對話的沉澱紀錄 | `{{HANDS_CLI}} call GET v1/sessions/claude-code/<session_id>` |
+| 只讀上次沉澱之後的訊息 | `{{HANDS_CLI}} sessions render <session_id> --after <since>`（之後照頁尾的 `--offset` 續讀） |
 | 查找摘要 | `call POST v1/find`：`{"query", "kind", "domain", "limit", "offset", "include_disabled"}`，皆選填 |
 | 讀全文（比對用，不計次） | `call POST v1/get`：`{"ids": [...], "purpose": "maintenance"}` |
 | 新增 | `call POST v1/memories`：欄位見 content-guide.md |
 | 更新 | `call PATCH v1/memories/<id>`：`{"request_id", "expected_revision", "changes": {...}, "change_reason", "sources": [...], "relations": [...]}` |
+| 記處理紀錄 | `call POST v1/sessions/claude-code/<session_id>/progress`：見步驟 7 |
 | 同步狀態 | `{{HANDS_CLI}} call GET v1/sync --param wait=20` |
 
 若環境沒有 Bash、只有 PowerShell：所有請求都用 Write 工具寫成 UTF-8 檔案到 `{{HANDS_TMP}}/`，再執行 `& <hands 執行檔> --home ... call POST v1/find --file <檔案>`（路徑同上方指令）。
@@ -48,15 +51,21 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 
 ### 1. 確認範圍與來源
 
-1. 執行 `sessions current` 取得 `agent_tool`、`session_id`、`title`；`identified_by` 若是「推定」，回報時註明。
-2. 判斷要處理的對話範圍與缺漏。
+1. 執行 `sessions current` 取得 `agent_tool`、`session_id`、`title` 與 `fingerprint`；`identified_by` 若是「推定」，回報時註明。
+2. 查這段對話的沉澱紀錄：`call GET v1/sessions/claude-code/<session_id>`。查詢失敗時照「範圍」處理，回報時註明。
+   - `distilled: false`：第一次沉澱，照「範圍」處理。
+   - `via` 是 `source`：沒有處理紀錄，只是成果的來源引用過這段對話。`processed_at` 是推定的時間，可能晚於實際沉澱的時間，不能當成起點。照「範圍」從頭處理，已保存的內容在比對時會略過；告訴使用者這段對話以前沉澱過（推定時間 `processed_at`）。
+   - 其他沉澱過的：用 `sessions render <session_id> --after <since>`（`since` 照回應填）看上次沉澱之後的訊息。
+     - 沒有新內容，或只有這次要求沉澱的訊息：告訴使用者上次沉澱的時間（`processed_at`），問要不要照做，等使用者回覆再繼續。
+     - 有新內容：告訴使用者上次沉澱的時間與新訊息數（`new_messages`），這次只處理上次之後的部分，需要前文時再用 `--offset` 回頭看。使用者要求整段重新沉澱時，才從頭處理。
+3. 判斷要處理的對話範圍與缺漏。
 
 ### 2. 萃取（委派 subagent）
 
 - 依工作量決定是否委派、分幾段。對話短（幾十則訊息以內）就自己依 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 的規則萃取，通常比委派快；subagent 處理一段短對話也可能要好幾分鐘。對話長時分段，每段委派一個 subagent（Task／Agent 工具，general-purpose）。
 - subagent 看不到你的對話內容。委派 prompt 要包含：
   - 第一行：「先用 Read 工具讀取 `{{SKILLS_DIR}}/hands-extract/SKILL.md` 與 `{{SKILLS_DIR}}/hands-distill/content-guide.md`，嚴格依照指示。」
-  - 這一段的對話原文（或 `sessions render` 的指令與 offset 範圍）、session 資訊、使用者指定的主題（若有）。
+  - 這一段的對話原文（或 `sessions render` 的指令與 offset 範圍）、session 資訊、使用者指定的主題（若有）。只處理上次沉澱之後的部分時，要它第一頁用 `--after <since>` 讀，之後照頁尾的 `--offset` 續讀。
   - 結果檔：指定 `{{HANDS_TMP}}/extract-<session_id 前 8 碼>-<段號>.json`，要它用 Write 工具把結果 JSON 寫進這個檔，回覆只寫檔案路徑與一句摘要。
 - subagent 可能在背景執行：
   - 委派後可以先做不依賴結果的工作，例如查既有成果。
@@ -109,7 +118,29 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 
 對保存成功的 id 用 get（purpose=maintenance）讀回，核對標題、摘要、正文重點、建議 prompt、來源 session_id 與版次。
 
-### 7. 回報（繁體中文，簡潔）
+### 7. 記處理紀錄
+
+保存告一段落後記一筆處理紀錄；網頁的「已沉澱的對話」和下次沉澱都靠它判斷有沒有新訊息。沒有值得保存的內容也要記；未解衝突照樣記在 `conflicts`。
+
+有任何一筆保存失敗（重試後仍失敗）時不記：記了之後，下次只讀之後的訊息，失敗那筆的依據就不會再被讀到。回報失敗的項目，請使用者排除問題後再沉澱一次；已保存的內容在比對時會略過。
+
+用 Write 寫檔、`--file` 送出：`{{HANDS_CLI}} call POST v1/sessions/claude-code/<session_id>/progress --file "{{HANDS_TMP}}/<request_id>.json"`。
+
+```json
+{
+  "request_id": "distill-<session_id 前 8 碼>-<YYYYMMDDHHMMSS>",
+  "session_title": "<步驟 1 的標題>",
+  "fingerprint": "<步驟 1 的 fingerprint>",
+  "result": {"created": ["<新增的 id>"], "updated": ["<更新的 id>"], "skipped": 0, "conflicts": 0, "coverage": "<處理了哪些內容>"}
+}
+```
+
+- `fingerprint` 決定沉澱點：之後才出現的使用者訊息，下次會算成新訊息。所以用步驟 1 取得的值，不要用現在的。
+  - 例外：這次沉澱的過程中，使用者回覆過你的問題（例如確認要重新沉澱）時，記錄前再執行一次 `sessions current`。`session_id` 和步驟 1 相同時改用新的 fingerprint，那些回覆屬於這次沉澱，不算新訊息；不同時仍用步驟 1 的。
+- 沒有值得保存的內容時，`created`、`updated` 給空清單，`note` 寫原因。
+- 回 201 是新紀錄、200 是重送。`retryable: true` 時同一 request_id 原樣重試，最多 3 次；仍失敗時，已保存的成果不受影響，回報時說明。
+
+### 8. 回報（繁體中文，簡潔）
 
 1. 覆蓋範圍：處理了哪些內容、session_id、有無壓縮或缺漏。
 2. 新增：id、標題、類型、版次。
@@ -117,5 +148,6 @@ hands 指令會在需要時自動啟動本機服務。不要把中文放在命�
 4. 略過：項目與原因（重複／已涵蓋／一次性／證據不足）。
 5. 未解衝突與未完成：原因、錯誤碼。
 6. 保存與同步分開說：「本機已保存 N 筆」；同步狀態用 `call GET v1/sync --param wait=20` 查，`synced` 才說已同步，`pending_push` 要說「待補推」與原因。
+7. 處理紀錄：已記錄（或失敗原因）。可以用 `{{HANDS_CLI}} ui` 打開網頁，在「已沉澱的對話」查看。
 
-沒有值得保存的內容時，直接說明並列出檢查過、未收錄的理由。不要為了有產出而保存。
+沒有值得保存的內容時，直接說明並列出檢查過、未收錄的理由，仍要記處理紀錄（步驟 7）。不要為了有產出而保存。

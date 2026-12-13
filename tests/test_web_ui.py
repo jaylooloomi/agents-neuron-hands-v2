@@ -80,7 +80,7 @@ def test_asset_list_matches_the_packaged_files():
 def test_page_is_traditional_chinese_and_loads_only_listed_assets(client, scripts):
     html = client.get("/").text
     assert '<html lang="zh-Hant">' in html and "<title>hands 成果瀏覽</title>" in html
-    assert '<span class="brand-name">First Hands</span>' in html
+    assert '<span class="brand-name">Neuron Hands</span>' in html
     # 深淺色的一般 script 要在樣式表之前執行，畫面畫出來之前就套用（frontendspec 13.3）。
     assert re.findall(r'(?:src|href)="(/[^"]*)"', html) == ["/ui/js/theme.js", "/ui/app.css", "/ui/js/main.js"]
     assert '<script src="/ui/js/theme.js"></script>' in html
@@ -107,8 +107,8 @@ def test_scripts_read_with_maintenance_and_never_parse_data_as_html(scripts):
 def test_header_reads_sync_status_without_writing(scripts):
     script = "\n".join(scripts.values())
     assert "/v1/sync" in script and "/v1/health" not in script
-    # 頁面只呼叫這幾個 API：讀取、同步狀態與這台電腦的 hands 資訊（frontendspec 13.6）。
-    assert set(re.findall(r"/v1/([a-z]+)", script)) == {"overview", "find", "get", "memories", "sync", "about"}
+    # 頁面只呼叫這幾個 API：讀取、同步狀態、這台電腦的 hands 資訊（frontendspec 13.6）與已沉澱的對話（第 14 節）。
+    assert set(re.findall(r"/v1/([a-z]+)", script)) == {"overview", "find", "get", "memories", "sync", "about", "sessions"}
     # 畫面只讀：唯一的 POST 是讀全文（維護讀取），不會觸發同步或任何寫入。
     assert script.count('method: "POST"') == 1
     assert re.search(r'"/v1/get",\s*\{\s*method: "POST"', script)
@@ -120,6 +120,16 @@ def test_detail_shows_the_suggested_prompt_with_a_copy_button(client, scripts):
         assert text in script
     css = client.get("/ui/app.css").text
     assert ".prompt-text" in css and ".copy-button" in css
+
+
+def test_page_lists_distilled_sessions(client, scripts):
+    html = client.get("/").text
+    for marker in ('id="nav-sessions"', ">沉澱紀錄<", 'id="session-view"', 'id="session-status"', 'id="session-list"', 'id="session-more"'):
+        assert marker in html, marker
+    # 對話的清單與詳情只用 GET；有新訊息時提供可以複製的 prompt，畫面本身不觸發沉澱。
+    assert "/v1/sessions" in scripts["api"] and "method:" not in scripts["sessions"]
+    for text in ("已沉澱的對話", "有新訊息", "紀錄檔已不在", "批次沉澱這個 session 上次沉澱之後的新內容", "重新批次沉澱這個 session 的整段對話", "複製 session ID"):
+        assert text in "\n".join(scripts.values()), text
 
 
 def test_icons_carry_their_licenses(scripts):

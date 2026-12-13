@@ -103,6 +103,13 @@ def test_fresh_install_then_rerun_preserves_everything(tmp_path, remote, started
     distill = (skills_dir / "hands-distill" / "SKILL.md").read_text(encoding="utf-8")
     assert "{{" not in distill and str(layout.root).replace("\\", "/") in distill
     assert distill.startswith("---\nname: hands-distill\n")
+    # 0.3.3：單次沉澱先查沉澱紀錄、最後記處理紀錄；批次沉澱只讀上次沉澱之後的新訊息
+    assert "v1/sessions/claude-code/" in distill and "/progress" in distill and "--after" in distill
+    batch = (skills_dir / "hands-batch-distill" / "SKILL.md").read_text(encoding="utf-8")
+    assert "{{" not in batch and "--after <previous.since>" in batch and "skip_processed" in batch
+    # PR #17 審查：依成果來源推定的對話從頭讀；有保存失敗時不記處理紀錄（單次）、不標 done（批次）
+    assert "`via` 是 `source`" in distill and "有任何一筆保存失敗（重試後仍失敗）時不記" in distill
+    assert "不附 `previous`，從頭讀" in batch and "有任何一筆保存失敗（重試後仍失敗）時，PATCH `failed`" in batch
     # 驗收 3：SQLite 已建立並可開啟
     assert schema.open_checked(layout.db_path)["schema_version"] == schema.SCHEMA_VERSION
     # 驗收 4：服務按需啟動、健康檢查與唯讀查詢成功
