@@ -337,3 +337,42 @@ def test_batch_without_skip_still_reports_previous(core, tmp_path):
     _done(core, job["id"], SID_NEW)
     assert "previous" not in core.batches.get(job["id"])["items"][0]
     assert core.data_version() == 0
+
+
+# ---------------------------------------------------------------------- API
+
+
+@pytest.fixture
+def client(core):
+    from fastapi.testclient import TestClient
+
+    from hands.api.app import create_app
+
+    with TestClient(create_app(core), base_url="http://127.0.0.1") as test_client:
+        yield test_client
+
+
+def test_sessions_api(client, core, tmp_path):
+    _seed(core, tmp_path)
+    listed = client.get("/v1/sessions").json()
+    assert listed["ok"] is True and listed["counts"]["all"] == 6 and len(listed["items"]) == 6
+    page = client.get("/v1/sessions", params={"status": "new_messages", "limit": 1}).json()
+    assert page["total"] == 2 and len(page["items"]) == 1 and page["next_offset"] == 1
+    bad = client.get("/v1/sessions", params={"status": "bad"})
+    assert bad.status_code == 400 and bad.json()["error"]["code"] == "invalid_input"
+    assert client.get("/v1/sessions", params={"limit": "x"}).status_code == 400
+    detail = client.get(f"/v1/sessions/claude-code/{SID_NEW}").json()
+    assert detail["ok"] is True and detail["session"]["memories"] == 2 and detail["session"]["status"] == "new_messages"
+    missing = client.get("/v1/sessions/claude-code/bbbbbbbb-0000").json()
+    assert missing["ok"] is True and missing["session"]["distilled"] is False
+
+
+def test_record_progress_api(client):
+    payload = {"request_id": rid(), "session_title": "部署流程", "result": {"created": []}}
+    first = client.post(f"/v1/sessions/claude-code/{SID_QUIET}/progress", json=payload)
+    assert first.status_code == 201
+    assert first.json()["session"]["via"] == "distill" and first.json()["replayed"] is False
+    again = client.post(f"/v1/sessions/claude-code/{SID_QUIET}/progress", json=payload)
+    assert again.status_code == 200 and again.json()["replayed"] is True
+    assert client.post(f"/v1/sessions/claude-code/{SID_QUIET}/progress", json={"request_id": "short"}).status_code == 400
+    assert client.post("/v1/sessions/Claude/x/progress", json={"request_id": rid()}).status_code == 400
