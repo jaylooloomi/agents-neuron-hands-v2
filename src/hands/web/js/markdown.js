@@ -3,6 +3,7 @@
 // 只支援實際資料用到的語法（frontendspec 5.6）；HTML 與其他語法照原文顯示，不解析成元素。
 import { copyButton, copyText, el } from "./dom.js";
 import { languageLabel, tokenize } from "./highlight.js";
+import { t } from "./i18n.js";
 import { icon } from "./icons.js";
 
 const FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/;
@@ -271,7 +272,7 @@ function inlineNodes(nodes) {
   return nodes.map((node) => {
     if (node.type === "code") return el("code", { className: "md-code", text: node.text });
     if (node.type === "strong") return el("strong", { text: node.text });
-    if (node.type === "link") return `${node.text}（${node.url}）`;
+    if (node.type === "link") return t("md.link", { text: node.text, url: node.url });
     return node.text;
   });
 }
@@ -287,13 +288,13 @@ function renderCode(block) {
     ),
   );
   const hint = el("span", { className: "copy-hint", role: "status" });
-  const button = copyButton(label ? `複製 ${label} 程式碼` : "複製程式碼");
+  const button = copyButton(label ? t("md.copyCodeLang", { lang: label }) : t("md.copyCode"));
   button.addEventListener("click", () => copyText(block.text, { button, selectNode: code, hint }));
   return el(
     "figure",
     { className: "code-card" },
     el("figcaption", { className: "code-head" }, label ? el("span", { className: "code-lang", text: label }) : null, hint, button),
-    el("pre", { className: "code-body", tabindex: "0", "aria-label": label ? `${label} 程式碼` : "程式碼" }, code),
+    el("pre", { className: "code-body", tabindex: "0", "aria-label": label ? t("md.codeLang", { lang: label }) : t("md.code") }, code),
   );
 }
 
@@ -301,7 +302,7 @@ function renderTable(block) {
   const [head, ...rows] = block.rows;
   return el(
     "div",
-    { className: "table-wrap", tabindex: "0", role: "region", "aria-label": "表格" },
+    { className: "table-wrap", tabindex: "0", role: "region", "aria-label": t("md.table") },
     el(
       "table",
       null,
@@ -316,7 +317,7 @@ function renderItem(item, depth) {
   if (item.task !== null) {
     const box = el(
       "span",
-      { className: "md-check", dataset: { checked: String(item.task) }, role: "img", "aria-label": item.task ? "已完成" : "未完成" },
+      { className: "md-check", dataset: { checked: String(item.task) }, role: "img", "aria-label": item.task ? t("md.done") : t("md.todo") },
       item.task ? icon("check", { size: 14 }) : null,
     );
     return el("li", { className: "md-task" }, box, body);

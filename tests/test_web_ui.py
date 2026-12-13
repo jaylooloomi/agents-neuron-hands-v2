@@ -147,6 +147,14 @@ def test_page_text_goes_through_the_dictionary(client):
     assert probe.found == ["成果", "<b title='成果'>"]
 
 
+def test_builtin_domain_names_match_the_schema(scripts):
+    # 內建領域只在名稱還是預設的中文時翻譯（labels.js 的 domainLabel），字典的原文要和 schema 一致。
+    names = dict(re.findall(r'"domain\.([a-z]+)": \{ "zh-Hant": "([^"]+)"', scripts["messages"]))
+    assert {code: names.get(code) for code, _ in schema.INITIAL_DOMAINS} == dict(schema.INITIAL_DOMAINS)
+    builtin = re.search(r"const BUILTIN_DOMAINS = \[([^\]]*)\]", scripts["labels"]).group(1)
+    assert re.findall(r'"([a-z]+)"', builtin) == [code for code, _ in schema.INITIAL_DOMAINS]
+
+
 def test_scripts_read_with_maintenance_and_never_parse_data_as_html(scripts):
     script = "\n".join(scripts.values())
     assert 'purpose: "maintenance"' in script

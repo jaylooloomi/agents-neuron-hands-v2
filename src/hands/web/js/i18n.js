@@ -31,6 +31,10 @@ export function t(key, params = {}) {
   return text.replace(/\{(\w+)\}/g, (match, name) => (Object.hasOwn(params, name) ? String(params[name]) : match));
 }
 
+export function hasText(key) {
+  return Object.hasOwn(MESSAGES, key);
+}
+
 // 繁體中文的原文：內建領域用它判斷名稱有沒有被使用者改過（labels.js 的 domainLabel）。
 export function baseText(key) {
   const entry = MESSAGES[key];

@@ -1,7 +1,7 @@
 // 中欄：結果數、四色的類型數字、卡片（frontendspec 5.4）。
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
-import { KIND_ORDER, KINDS, UNASSIGNED_LABEL } from "./labels.js";
+import { domainLabel, KIND_ORDER, KINDS } from "./labels.js";
 
 export function kindBadge(kind) {
   const info = KINDS[kind] || { label: kind, icon: "tag" };
@@ -9,8 +9,7 @@ export function kindBadge(kind) {
 }
 
 export function domainBadge(domain) {
-  if (!domain) return el("span", { className: "badge badge-domain badge-unassigned", text: UNASSIGNED_LABEL });
-  return el("span", { className: "badge badge-domain", text: domain.name || domain.code });
+  return el("span", { className: domain ? "badge badge-domain" : "badge badge-domain badge-unassigned", text: domainLabel(domain) });
 }
 
 export function renderCount(text) {

@@ -1,7 +1,8 @@
 // 左側欄：成果庫、依類型與依領域瀏覽（frontendspec 5.3），以及沉澱紀錄（第 14 節）。數字來自 overview，不隨搜尋改變。
 import { el } from "./dom.js";
 import { icon } from "./icons.js";
-import { DOMAIN_FALLBACK_ICON, DOMAIN_ICONS, KIND_ORDER, KINDS, UNASSIGNED, UNASSIGNED_ICON, UNASSIGNED_LABEL } from "./labels.js";
+import { t } from "./i18n.js";
+import { DOMAIN_FALLBACK_ICON, DOMAIN_ICONS, domainLabel, KIND_ORDER, KINDS, UNASSIGNED, UNASSIGNED_ICON, unassignedLabel } from "./labels.js";
 
 // 側欄與領域下拉共用的領域清單：啟用中的領域都列；停用的領域與「未指定」只在有成果（或正被選取）時列出。
 export function domainOptions(overview, selected = "") {
@@ -9,16 +10,16 @@ export function domainOptions(overview, selected = "") {
   for (const domain of (overview && overview.by_domain) || []) {
     if (domain.code === null) {
       if (domain.count > 0 || selected === UNASSIGNED) {
-        options.push({ value: UNASSIGNED, label: UNASSIGNED_LABEL, icon: UNASSIGNED_ICON, count: domain.count });
+        options.push({ value: UNASSIGNED, label: unassignedLabel(), icon: UNASSIGNED_ICON, count: domain.count });
       }
       continue;
     }
     const disabled = Boolean(domain.status) && domain.status !== "active";
     if (disabled && !domain.count && selected !== domain.code) continue;
-    const name = domain.name || domain.code;
+    const name = domainLabel(domain);
     options.push({
       value: domain.code,
-      label: disabled ? `${name}（已停用）` : name,
+      label: disabled ? t("domain.disabled", { name }) : name,
       icon: DOMAIN_ICONS[domain.code] || DOMAIN_FALLBACK_ICON,
       count: domain.count,
     });
