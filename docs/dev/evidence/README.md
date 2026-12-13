@@ -31,9 +31,10 @@
 | [2026-12-13-update-0.3.1.md](2026-12-13-update-0.3.1.md) | 正式環境更新到 0.3.1：依 hands-install 的步驟 pull 並重跑安裝；安裝前清掉 `build/lib`，舊的 `app.js` 不再出現；服務、工作庫、同步、網頁檔與網頁畫面的查核 |
 | [2026-12-13-header-sidebar-panels.md](2026-12-13-header-sidebar-panels.md) | 名稱、右上角與左下角（0.3.2）：自動測試、和三張參考圖並排比對、12 種寬度的頂部、互動與 Esc 的順序、讀取失敗時的顯示；隔離環境的資料專案用 github.com 的示意網址，推送網址指向本機 bare 遠端；修正 0.3.1 同步狀態讀不到時顯示「null」的問題 |
 | [2026-12-13-update-0.3.2.md](2026-12-13-update-0.3.2.md) | 正式環境更新到 0.3.2：依 hands-install 的步驟 pull 並重跑安裝；服務、工作庫、同步、新的 API（`remote_host`、`v1/about`）、網頁檔與網頁畫面的查核 |
+| [2026-12-13-distilled-sessions.md](2026-12-13-distilled-sessions.md) | 已沉澱的對話（0.3.3）：示意資料（12 段虛構的對話，涵蓋四種狀態）、自動測試、瀏覽器實測、驗收時發現並修正的問題，以及名稱改成 Neuron Hands 之後 18 種寬度的頂部；skills 的改動未經宿主驗證 |
 | [2026-12-10-host-observations.md](2026-12-10-host-observations.md) | 在 Claude Code 桌面宿主內觀察到的事實（環境變數、背景服務存活、Git Bash 路徑改寫）與宿主驗收的準備 |
 | [2026-12-10-host-acceptance.md](2026-12-10-host-acceptance.md) | 真實宿主驗收（新的桌面 session）：skill 載入、委派 subagent、沉澱、去重、修訂、載入計次、查無、查來源與還原；四輪（0.2.0–0.2.3）通過；各輪發現的宿主問題與 0.2.1–0.2.4 的修正；batch-distill（含中斷接續）、organize（含 merge）、等待 subagent |
 
-自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 219 項全數通過（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62；名稱、右上角與左下角 24 項，Node 測試增加到 39 個，見 E63）。
+自動測試：`.venv/Scripts/python.exe -m pytest -q`，最近一次 298 項（含程式審查回歸測試 8 項，見 E37–E41；宿主驗收回歸測試 11 項，見 E42–E43、E46–E47、E49–E50、E52–E54；超大紀錄回歸測試 7 項，見 E56–E57；主控台視窗回歸測試 5 項，見 E58；網頁畫面測試 33 項，見 E59–E61；建議 prompt 測試 15 項，見 E60；find 各類型數量與未指定領域 7 項、Node 純函式測試 1 項（執行 25 個 Node 測試），見 E61；bootstrap 4 項，見 E62；名稱、右上角與左下角 24 項，Node 測試增加到 39 個，見 E63；已沉澱的對話 79 項，Node 測試增加到 52 個，見 E64）：297 項通過，`test_server_lifecycle` 在 CPU 被其他工作占滿時失敗，0.3.2 也一樣（見 distilled-sessions）。
 
 宿主驗收的界線：自動測試與 CLI 端到端執行不等於「Claude Code 實際載入 skill、委派 subagent、依 skill 完成沉澱與載入」的宿主驗收。那部分見 host-acceptance，其中也寫明這次驗收方式本身的界線。
