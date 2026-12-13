@@ -213,21 +213,22 @@
 
 ## 任務 7：瀏覽器實測與截圖
 
-- [ ] 用 0.3.3 的示意資料（隔離的 `HANDS_HOME` 與 `CLAUDE_CONFIG_DIR`）啟動 `hands ui --no-open`。
-- [ ] 每種語言：
+- [x] 用 0.3.3 的示意資料（隔離的 `HANDS_HOME` 與 `CLAUDE_CONFIG_DIR`）啟動 `hands ui --no-open`。
+- [x] 每種語言：
   - 寬版（1440×900）與窄版（390×844）各截圖，淺色與深色各一張；
   - 成果清單、詳情（全文、來源、歷史）、已沉澱的對話（有新訊息、依成果來源推定）、設定與說明視窗；
-  - 頂部在 320–1200px 每 10px 檢查一次：按鈕不被擠出、文字不重疊（`header_check.mjs`）。
-- [ ] 切換語言：從左下角與設定視窗各切一次；重新載入後語言對、選取還在、設定視窗會再打開。
-- [ ] 清掉 localStorage，把瀏覽器語言設成 `ja`、`fr` 各載入一次，確認跟隨瀏覽器與退回英文。
-- [ ] 主控台沒有錯誤；網路請求只有清單裡的檔案與讀取 API。
-- [ ] 截圖給使用者驗收。
+  - 頂部在 320–1200px 每 10px 檢查一次：按鈕不被擠出、文字不重疊（`header_check.mjs`）。實際量到 1600px。
+- [x] 切換語言：從左下角與設定視窗各切一次；重新載入後語言對、選取還在、設定視窗會再打開。
+- [x] 清掉 localStorage，把瀏覽器語言設成 `ja`、`fr` 各載入一次，確認跟隨瀏覽器與退回英文。
+- [x] 主控台沒有錯誤；網路請求只有清單裡的檔案與讀取 API。
+- [x] 截圖給使用者驗收。
+- 實測時發現的問題與修正、開發中使用者另外要求的三項（版本號、側欄拖拉、已沉澱的對話移到上方），見 [evidence](../evidence/2026-12-13-ui-language.md) 與設計第 10 節。
 
 ## 任務 8：文件與版本
 
-- [ ] `pyproject.toml`、`src/hands/__init__.py`：0.3.4。
-- [ ] frontendspec 新增第 15 節「0.3.4：介面語言」；13.3、13.4 的介面語言改成四種。
-- [ ] `engineering-decisions.md` 加 E65。
-- [ ] 證據 `docs/dev/evidence/2026-12-13-ui-language.md`；`docs/dev/evidence/README.md` 加一列。
-- [ ] `PROGRESS.md`：PR 清單補上 #18；版本；下一步 10；測試數。
-- [ ] 跑全套 pytest 與 Node 測試，通過後提交：「文件：0.3.4 介面語言的規格、E65、證據與版本號」。
+- [x] `pyproject.toml`、`src/hands/__init__.py`：0.3.4。
+- [x] frontendspec 新增第 15 節「0.3.4：介面語言」；13.3、13.4 的介面語言改成四種。
+- [x] `engineering-decisions.md` 加 E65。
+- [x] 證據 `docs/dev/evidence/2026-12-13-ui-language.md`；`docs/dev/evidence/README.md` 加一列。
+- [x] `PROGRESS.md`：PR 清單補上 #18；版本；下一步 10；測試數。
+- [x] 跑全套 pytest 與 Node 測試，通過後提交：「文件：0.3.4 介面語言的規格、E65、證據與版本號」。
