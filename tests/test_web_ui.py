@@ -214,11 +214,15 @@ def test_topbar_keeps_only_the_sync_icon_when_crowded(client, scripts):
         assert rule in css, rule
 
 
-def test_sidebar_lists_keep_the_sidebar_width(client):
+def test_sidebar_lists_keep_the_sidebar_width(client, scripts):
     # 側欄清單的欄寬固定（0.3.4）：預設的 auto 欄會被最長的標籤撐寬，英文、日文的數字被擠出側欄。
     css = client.get("/ui/app.css").text
     rule = css[css.index("\n.nav-list {") :]
     assert "grid-template-columns: minmax(0, 1fr);" in rule[: rule.index("}")]
+    # 英、日、韓文的長標籤最多兩行，再放不下才省略；滑鼠移上去看全文。
+    rule = css[css.index(":root:not(:lang(zh)) .nav-list .nav-label {") :]
+    assert "-webkit-line-clamp: 2;" in rule[: rule.index("}")]
+    assert 'className: "nav-label", title: label' in scripts["sidebar"]
 
 
 def test_stored_text_keeps_its_font_in_every_language(client, scripts):

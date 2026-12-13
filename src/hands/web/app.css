@@ -642,9 +642,10 @@ button {
   background: var(--surface-sidebar);
 }
 
+/* 右邊少 2px（0.3.4）：清單的欄寬固定之後，「已沉澱的對話」要 102px，原本只剩 101px。 */
 .sidebar-nav {
   flex: 1 1 auto;
-  padding: 14px 14px 24px;
+  padding: 14px 12px 24px 14px;
 }
 
 .nav-item {
@@ -701,6 +702,30 @@ button {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 英、日、韓文的標籤較長（0.3.4）：字小一號，最多兩行，再放不下才省略成「…」（滑鼠移上去看全文）。
+   日文照詞組換行，韓文不在字中間換行。 */
+:root:not(:lang(zh)) .nav-list .nav-item {
+  gap: 12px;
+  font-size: 16px;
+}
+
+:root:not(:lang(zh)) .nav-list .nav-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 20px;
+  white-space: normal;
+}
+
+:root:lang(ja) .nav-label {
+  word-break: auto-phrase;
+}
+
+:root:lang(ko) .nav-label {
+  word-break: keep-all;
 }
 
 .nav-count {

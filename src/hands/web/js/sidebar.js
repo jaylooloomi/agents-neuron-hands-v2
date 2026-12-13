@@ -35,7 +35,7 @@ function navItem({ iconName, label, count, current, kind, onClick }) {
       "button",
       { type: "button", className: "nav-item", "aria-current": current ? "true" : null, dataset: kind ? { kind } : undefined, onClick },
       icon(iconName, { size: 22, className: "nav-icon" }),
-      el("span", { className: "nav-label", text: label }),
+      el("span", { className: "nav-label", title: label, text: label }),
       count === null || count === undefined ? null : el("span", { className: "nav-count", text: count }),
     ),
   );
