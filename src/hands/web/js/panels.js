@@ -43,7 +43,7 @@ function openDialog(dialog) {
   if (!dialog.open) dialog.showModal();
 }
 
-// 介面語言：兩個選單都顯示目前的語言；改了就記住，重新載入這一頁（網址的 # 不變，選取還在）。
+// 介面語言：兩個選單都顯示目前的語言；改了就交給 lang.js 的 switchTo：記住選擇、重新載入這一頁（網址的 # 不變，選取還在）。
 // 從設定視窗改的，載入後再打開設定視窗。lang.js 沒有載入時選單停用。
 const REOPEN = "hands.reopen";
 
@@ -66,9 +66,8 @@ function initLanguage(openSettings) {
     select.value = lang.resolved();
     select.addEventListener("change", () => {
       if (select.value === lang.resolved()) return;
-      lang.set(select.value);
       if (id === "settings-lang") session((storage) => storage.setItem(REOPEN, "settings"));
-      window.location.reload();
+      lang.switchTo(select.value);
     });
   }
   const reopen = session((storage) => {
