@@ -214,6 +214,13 @@ def test_topbar_keeps_only_the_sync_icon_when_crowded(client, scripts):
         assert rule in css, rule
 
 
+def test_sidebar_lists_keep_the_sidebar_width(client):
+    # 側欄清單的欄寬固定（0.3.4）：預設的 auto 欄會被最長的標籤撐寬，英文、日文的數字被擠出側欄。
+    css = client.get("/ui/app.css").text
+    rule = css[css.index("\n.nav-list {") :]
+    assert "grid-template-columns: minmax(0, 1fr);" in rule[: rule.index("}")]
+
+
 def test_stored_text_keeps_its_font_in_every_language(client, scripts):
     # 資料照原文顯示（0.3.4）：日文、韓文的介面字型只給介面用，成果與對話的內容一律用 --font-data，
     # 中文的資料不會被畫成日文、韓文的字形。

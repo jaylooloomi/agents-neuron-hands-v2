@@ -731,8 +731,11 @@ button {
   margin-top: 22px;
 }
 
+/* 欄寬固定成側欄的寬度（minmax(0, 1fr)）：預設的 auto 欄會被最長的標籤撐寬，英文、日文的標籤較長時
+   數字被擠出側欄（0.3.4）。標籤放不下時由 .nav-label 換成省略號。 */
 .nav-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
   margin: 0;
   padding: 0;
