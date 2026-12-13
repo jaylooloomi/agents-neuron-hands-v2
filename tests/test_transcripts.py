@@ -3,60 +3,21 @@
 內容都是虛構的示意對話，寫在 conftest 隔離的 CLAUDE_CONFIG_DIR。
 """
 
-import json
-from pathlib import Path
-
 import pytest
 
 from hands.core import transcripts
 from hands.core.transcripts import Marker
+from helpers import HOST_ENTRIES as HOST
+from helpers import append_entries as _append
+from helpers import assistant_entry as assistant
+from helpers import cross_entry as cross
+from helpers import jsonl_line as _line
+from helpers import user_entry as user
+from helpers import write_transcript as _write
 
 SID = "11111111-2222-3333-4444-555555555555"
 T1 = "2026-12-10T01:00:00Z"
-T2 = "2026-12-10T01:00:05Z"
 T3 = "2026-12-10T01:10:00Z"
-
-
-def _write(project: Path, sid: str, entries: list[dict], *, spaced: bool = False) -> Path:
-    directory = transcripts.projects_root() / transcripts.encode_project(project)
-    directory.mkdir(parents=True, exist_ok=True)
-    path = directory / f"{sid}.jsonl"
-    separators = (", ", ": ") if spaced else (",", ":")
-    path.write_text(
-        "".join(json.dumps(e, ensure_ascii=False, separators=separators) + "\n" for e in entries), encoding="utf-8"
-    )
-    return path
-
-
-def _line(entry: dict) -> str:
-    return json.dumps(entry, ensure_ascii=False, separators=(",", ":"))
-
-
-def _append(path: Path, entries: list[dict]) -> None:
-    with open(path, "a", encoding="utf-8") as handle:
-        for entry in entries:
-            handle.write(_line(entry) + "\n")
-
-
-def user(content, at=T1, **extra) -> dict:
-    return {"type": "user", "timestamp": at, "message": {"role": "user", "content": content}, **extra}
-
-
-def assistant(text: str, at: str = T2) -> dict:
-    return {"type": "assistant", "timestamp": at, "message": {"role": "assistant", "content": [{"type": "text", "text": text}]}}
-
-
-def cross(text: str, at: str = T3, **extra) -> dict:
-    body = f'<cross-session-message from="abc" from-name="另一段">{text}</cross-session-message>'
-    return {"type": "user", "isMeta": True, "timestamp": at, "message": {"role": "user", "content": body}, **extra}
-
-
-HOST = [  # 宿主自己寫的紀錄：不是新訊息
-    {"type": "cost-state", "costUSD": 1.2},
-    {"type": "custom-title", "customTitle": "示意標題", "sessionId": SID},
-    {"type": "last-prompt", "lastPrompt": "示意"},
-    {"type": "attachment", "attachment": {"type": "tools-used"}},
-]
 
 
 @pytest.mark.parametrize(

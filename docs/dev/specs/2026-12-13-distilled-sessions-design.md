@@ -92,7 +92,8 @@
 - **`core/batches.py`**：
   - 建立工作時，對有處理紀錄的 session：
     - 沒帶 fingerprint，或和處理紀錄的相同：照舊略過；
-    - 不同：數新訊息（Q2）。0 則就略過，原因是 `no_new_messages`；紀錄檔已不在也略過，原因是 `file_missing`；有新訊息或無法判斷時，排進待處理。
+    - 不同：數新訊息（Q2）。0 則就略過，原因是 `no_new_messages`；有新訊息、找不到紀錄檔或無法判斷時，排進待處理。
+    - 找不到紀錄檔也排進待處理，不略過：呼叫端剛用 `sessions list` 看到這個檔案，服務卻找不到，可能是兩邊的 `CLAUDE_CONFIG_DIR` 不同。略過會靜靜漏掉內容；排進待處理時，讀不到會標成失敗，看得到原因。
   - 新訊息在進入寫入交易之前先數好，不在持有寫入鎖時讀檔。
   - 沒帶 fingerprint 的 session，找得到紀錄檔就由服務補上 fingerprint。這樣處理完記下的沉澱點才準。
   - 讀取工作時，待處理、處理中或失敗、而且以前處理過的 session，附上 `previous: {processed_at, since, via}`，給技能決定從哪裡開始讀（Q4）。
@@ -109,7 +110,7 @@
 
 - `agent_tool`、`session_id`、`title`、`project`（專案資料夾的名稱）；
 - `processed_at`、`via`（`batch`、`distill` 或 `source`），以及 `job`（批次工作的 `id` 與 `title`）；
-- `result`：只取 `created`、`updated`、`skipped`、`conflicts`；另外附 `coverage`；
+- `result`：`created`、`updated` 換成數量，`skipped`、`conflicts` 照錄；另外附 `coverage` 與 `note`（沒有值得保存的內容時的說明）；
 - `memories`：引用這段對話的成果數；
 - `status`、`new_messages`、`last_message_at`（最後一則新訊息的時間）、`since`。
 

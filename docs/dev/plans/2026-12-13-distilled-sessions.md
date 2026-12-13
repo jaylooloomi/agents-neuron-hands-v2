@@ -168,7 +168,7 @@
 - [ ] 在 `tests/test_session_progress.py` 加：
   - 處理過、fingerprint 不同，但之後只多了宿主紀錄：`skipped`，`result.reason == "no_new_messages"`。
   - 處理過、之後有 2 則新訊息：`pending`。`get` 的項目附 `previous`：`processed_at`、`since`（等於 marker 的時間）、`via`。
-  - 處理過、紀錄檔已不在：`skipped`，`reason == "file_missing"`。
+  - 處理過、fingerprint 不同，但服務找不到紀錄檔：`pending`，不略過（既有的 `test_batch_progress_resume_and_skip_processed` 的 s2 就是這種情形）。
   - 沒帶 fingerprint、找得到紀錄檔：服務補上 fingerprint，格式是 `<大小>-<ns>`；這段沒處理過，所以是 `pending`。
   - 沒帶 fingerprint 的重送：`request_id` 與內容相同，仍是重送，不會因為補上的 fingerprint 不同而衝突。
   - `skip_processed: false`：照舊全部 `pending`，有處理紀錄的也附 `previous`。
@@ -183,7 +183,7 @@
     - 有處理紀錄、fingerprint 也不同的，用 `progress.status_of()` 先算好狀態。
   - 交易內：
     - 沒有 fingerprint，或和處理紀錄相同：照舊略過；
-    - 其餘看先算好的狀態：`no_new` 與 `file_missing` 略過，`reason` 照狀態寫；其他排進待處理；
+    - 其餘看先算好的狀態：只有 `no_new` 略過，`reason` 是 `no_new_messages`；其他排進待處理；
     - 處理紀錄在這段時間被改過（fingerprint 或 `processed_at` 和先讀的不同）時，排進待處理。
 - [ ] 改 `BatchStore.get`：狀態是 `pending`、`running`、`failed`，而且有處理紀錄的項目，加 `previous`。
 - [ ] 跑 `tests/test_session_progress.py` 與既有的批次測試（`tests/test_core_write.py`、`tests/test_followups.py` 裡的批次部分），全部通過後提交：「核心：批次沉澱改看新訊息，並補上 fingerprint（0.3.3）」。
