@@ -1,7 +1,10 @@
 """批次沉澱（S08）的工作與逐 session 進度。
 
 批次沉澱共用單次沉澱的萃取、比對與保存（由 Agent 依 skill 執行），這裡只負責固定規則：
-- 建立批次工作時記錄要處理的 sessions；已成功處理且內容指紋未變的 session 標為 skipped，避免重複保存。
+- 建立批次工作時記錄要處理的 sessions。處理過、之後沒有新訊息的 session 標為 skipped，避免重複保存（0.3.3，E64）：
+  fingerprint 與上次相同就略過；不同時數上次沉澱之後的新訊息，宿主自己寫的紀錄不算。找不到紀錄檔時仍排進待處理。
+- 沒帶 fingerprint 的 session，找得到紀錄檔就補上，處理完記下的沉澱點才準。
+- 待處理、處理中或失敗的項目，以前處理過時附上 previous（時間、沉澱點與方式），技能據此只讀新的部分。
 - 每個 session 的狀態（pending／running／done／failed／skipped）、嘗試次數、結果摘要與錯誤持久保存，中斷後可接續。
 - 進度屬運作資料：不增加資料版本、不觸發快照同步。
 """
@@ -17,7 +20,8 @@ from ..errors import InvalidInput, NotFound
 from ..storage import db
 from ..storage.schema import BATCH_ITEM_STATUSES
 from ..util import canonical_json, new_id, sha256_text, utcnow_iso
-from . import validate
+from . import transcripts, validate
+from .progress import previous, status_of
 
 if TYPE_CHECKING:
     from .service import HandsCore
@@ -96,6 +100,7 @@ class BatchStore:
                 items.append(item)
         c.raise_if_any("批次工作的 session 清單無效")
         payload_hash = sha256_text(canonical_json({"op": "batch_create", "title": title.strip(), "scope": scope, "items": items, "skip": skip_processed}))
+        checked = self._prepare(items, skip_processed)  # 在雜湊之後：重送時補上的 fingerprint 可能不同
         core = self.core
         with core._write_lock, closing(core.connect()) as conn:
             with db.write_txn(conn):
@@ -115,9 +120,17 @@ class BatchStore:
                             "SELECT fingerprint, last_job_id, processed_at FROM ops_session_progress WHERE agent_tool = ? AND session_id = ?",
                             (item["agent_tool"], item["session_id"]),
                         ).fetchone()
-                        if skip_processed and progress is not None and (item["fingerprint"] is None or item["fingerprint"] == progress["fingerprint"]):
-                            status = "skipped"
-                            result = {"reason": "already_processed", "last_job_id": progress["last_job_id"], "processed_at": progress["processed_at"]}
+                        if skip_processed and progress is not None:
+                            last = {"last_job_id": progress["last_job_id"], "processed_at": progress["processed_at"]}
+                            if item["fingerprint"] is None or item["fingerprint"] == progress["fingerprint"]:
+                                status, result = "skipped", {"reason": "already_processed", **last}
+                            elif checked.get((item["agent_tool"], item["session_id"])) == (
+                                progress["fingerprint"],
+                                progress["processed_at"],
+                                "no_new",
+                            ):
+                                since = transcripts.marker(progress["fingerprint"], progress["processed_at"]).since
+                                status, result = "skipped", {"reason": "no_new_messages", **last, "since": since}
                         conn.execute(
                             "INSERT INTO ops_batch_items (job_id, position, agent_tool, session_id, session_title, fingerprint, status,"
                             " attempts, result_json, error, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, ?)",
@@ -128,6 +141,36 @@ class BatchStore:
         job = self.get(job_id)
         job["replayed"] = replay is not None
         return job
+
+    def _prepare(self, items: list[dict[str, Any]], skip_processed: bool) -> dict[tuple[str, str], tuple[Any, Any, str]]:
+        """寫入前先讀紀錄檔：可能很大，不在持有寫入鎖時讀。
+
+        - 沒帶 fingerprint、找得到紀錄檔的 session，補上 fingerprint（改動 items）。
+        - 處理過、fingerprint 也不同的 session，先算好狀態：{(agent_tool, session_id): (fingerprint, processed_at, 狀態)}。
+          交易內確認處理紀錄沒有在這段時間被改過，才依這個狀態略過。
+        """
+        index = transcripts.session_index()
+        with closing(self.core.connect()) as conn:
+            rows = {
+                (r["agent_tool"], r["session_id"]): r
+                for r in conn.execute("SELECT agent_tool, session_id, fingerprint, processed_at FROM ops_session_progress")
+            }
+        checked: dict[tuple[str, str], tuple[Any, Any, str]] = {}
+        for item in items:
+            key = (item["agent_tool"], item["session_id"])
+            if item["fingerprint"] is None:
+                path = transcripts.locate(item["agent_tool"], item["session_id"], index)
+                if path is not None:
+                    try:
+                        item["fingerprint"] = transcripts.fingerprint_of(path)
+                    except OSError:
+                        pass
+            row = rows.get(key)
+            if not skip_processed or row is None or item["fingerprint"] is None or item["fingerprint"] == row["fingerprint"]:
+                continue
+            mark = transcripts.marker(row["fingerprint"], row["processed_at"])
+            checked[key] = (row["fingerprint"], row["processed_at"], status_of(key[0], key[1], mark, index)["status"])
+        return checked
 
     # ------------------------------------------------------------------ 讀取
 
@@ -151,6 +194,14 @@ class BatchStore:
                 raise NotFound(f"找不到批次工作 {job_id}", details={"id": job_id})
             rows = conn.execute("SELECT * FROM ops_batch_items WHERE job_id = ? ORDER BY position", (job_id,)).fetchall()
             counts = self._counts(conn, job_id)
+            processed = {
+                (r["agent_tool"], r["session_id"]): r
+                for r in conn.execute(
+                    "SELECT p.* FROM ops_session_progress p JOIN ops_batch_items i"
+                    " ON i.agent_tool = p.agent_tool AND i.session_id = p.session_id WHERE i.job_id = ?",
+                    (job_id,),
+                )
+            }
         items = [
             {
                 "agent_tool": r["agent_tool"],
@@ -165,6 +216,10 @@ class BatchStore:
             }
             for r in rows
         ]
+        for item in items:
+            row = processed.get((item["agent_tool"], item["session_id"]))
+            if row is not None and item["status"] in ("pending", "running", "failed"):
+                item["previous"] = previous(row)
         next_item = next((i for i in items if i["status"] in ("running", "pending", "failed")), None)
         return {
             "id": job["id"],

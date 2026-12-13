@@ -251,3 +251,89 @@ def test_detail_marks_disabled_memories(core, tmp_path):
     after = core.sessions.get("claude-code", SID_NEW)["session"]
     status = {m["title"]: m["status"] for m in after["memory_list"]}
     assert status == {"部署流程 A": "disabled", "部署流程 B": "active"} and after["memories"] == 2
+
+
+# ---------------------------------------------------------------------- 批次的略過規則
+
+
+def _job(core, items: list[dict], **extra) -> dict:
+    return core.batches.create({"request_id": rid(), "title": "示意批次", "items": items, **extra})
+
+
+def _item(sid: str, path=None, **extra) -> dict:
+    item = {"agent_tool": "claude-code", "session_id": sid, **extra}
+    if path is not None:
+        item["fingerprint"] = transcripts.fingerprint_of(path)
+    return item
+
+
+def _done(core, job_id: str, sid: str) -> None:
+    core.batches.update_item(job_id, {"agent_tool": "claude-code", "session_id": sid, "status": "done", "result": DONE})
+
+
+def test_batch_skips_sessions_with_only_host_entries(core, tmp_path):
+    path = write_transcript(tmp_path / PROJECT, SID_NEW, [user_entry("請整理部署流程")])
+    first = _job(core, [_item(SID_NEW, path)])
+    _done(core, first["id"], SID_NEW)
+    append_entries(path, HOST_ENTRIES + [assistant_entry("宿主之後補寫的助手訊息")])
+    item = _job(core, [_item(SID_NEW, path)])["items"][0]
+    assert item["status"] == "skipped" and item["result"]["reason"] == "no_new_messages"
+    assert item["result"]["last_job_id"] == first["id"] and "previous" not in item
+
+
+def test_batch_queues_sessions_with_new_messages(core, tmp_path):
+    path = write_transcript(tmp_path / PROJECT, SID_NEW, [user_entry("請整理部署流程")])
+    first = _job(core, [_item(SID_NEW, path)])
+    marker = transcripts.marker(first["items"][0]["fingerprint"])
+    _done(core, first["id"], SID_NEW)
+    processed_at = core.sessions.get("claude-code", SID_NEW)["session"]["processed_at"]
+    append_entries(path, [user_entry("新的要求", "2026-12-10T02:00:00Z"), user_entry("再一個", "2026-12-10T02:05:00Z")])
+    job = _job(core, [_item(SID_NEW, path)])
+    item = job["items"][0]
+    assert item["status"] == "pending"
+    assert item["previous"] == {"processed_at": processed_at, "since": marker.since, "via": "batch"}
+    assert job["next"]["previous"] == item["previous"]
+
+
+def test_batch_queues_sessions_whose_file_the_service_cannot_find(core):
+    first = _job(core, [_item(SID_GONE, fingerprint="100-1")])
+    _done(core, first["id"], SID_GONE)
+    item = _job(core, [_item(SID_GONE, fingerprint="200-2")])["items"][0]
+    assert item["status"] == "pending" and item["previous"]["via"] == "batch"
+
+
+def test_batch_fills_in_missing_fingerprints(core, tmp_path):
+    path = write_transcript(tmp_path / PROJECT, SID_NEW, [user_entry("請整理部署流程")])
+    request = {"request_id": rid(), "title": "只給 session ID", "items": [_item(SID_NEW), _item(SID_GONE)]}
+    job = core.batches.create(request)
+    filled, missing = job["items"]
+    assert filled["fingerprint"] == transcripts.fingerprint_of(path) and filled["status"] == "pending"
+    assert missing["fingerprint"] is None and missing["status"] == "pending"
+    append_entries(path, HOST_ENTRIES)  # 紀錄檔變了，再補一次會是不同的 fingerprint
+    replay = core.batches.create(dict(request))
+    assert replay["replayed"] is True and replay["id"] == job["id"]
+    _done(core, job["id"], SID_NEW)
+    assert core.sessions.get("claude-code", SID_NEW)["session"]["fingerprint"] == filled["fingerprint"]
+    item = _job(core, [_item(SID_NEW)])["items"][0]
+    assert item["status"] == "skipped" and item["result"]["reason"] == "no_new_messages"
+
+
+def test_batch_previous_after_a_single_distill(core, tmp_path):
+    path = write_transcript(tmp_path / PROJECT, SID_QUIET, [user_entry("請記下這個習慣")])
+    core.sessions.record("claude-code", SID_QUIET, {"request_id": rid(), "fingerprint": transcripts.fingerprint_of(path)})
+    append_entries(path, [user_entry("補充一個例外", "2026-12-10T03:00:00Z")])
+    item = _job(core, [_item(SID_QUIET)])["items"][0]
+    assert item["status"] == "pending" and item["previous"]["via"] == "distill"
+
+
+def test_batch_without_skip_still_reports_previous(core, tmp_path):
+    path = write_transcript(tmp_path / PROJECT, SID_NEW, [user_entry("請整理部署流程")])
+    first = _job(core, [_item(SID_NEW, path)])
+    _done(core, first["id"], SID_NEW)
+    job = _job(core, [_item(SID_NEW, path)], skip_processed=False)
+    assert job["items"][0]["status"] == "pending" and job["items"][0]["previous"]["via"] == "batch"
+    core.batches.update_item(job["id"], {"agent_tool": "claude-code", "session_id": SID_NEW, "status": "running"})
+    assert "previous" in core.batches.get(job["id"])["items"][0]
+    _done(core, job["id"], SID_NEW)
+    assert "previous" not in core.batches.get(job["id"])["items"][0]
+    assert core.data_version() == 0
